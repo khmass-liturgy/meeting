@@ -186,7 +186,15 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   .att-stats tr{break-inside:avoid}
   .tbl-scroll{overflow:visible!important}
   @page{size:A4 portrait;margin:14mm}
+  /* 회의록 기간 인쇄: 고른 기간 밖은 숨기고, '달마다 새 쪽'이면 회의록마다 새 쪽에서 시작 */
+  .prt-hide{display:none!important}
+  .prt-title{display:block!important;font-size:16px;color:var(--wine);margin:0 0 8px}
+  body.prt-break .meet-item:not(.prt-hide) ~ .meet-item:not(.prt-hide){break-before:page}
+  .meet-item{border:none;padding:0 0 10px;border-bottom:1px solid #ccc;border-radius:0}
 }
+.prt-title{display:none}
+.prt-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 10px;font-size:13px}
+.prt-bar input[type=month]{padding:5px 6px;font-size:13px}
 @media(max-width:640px){
   .head-top h1{font-size:19px}
   .next-meet{margin-left:0}
@@ -283,7 +291,8 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     </div>
   </div>
   <div class="card">
-    <h2>📚 지난 회의록 <button class="btn btn-sm no-print" style="margin-left:auto" onclick="window.print()">🖨 인쇄</button></h2>
+    <h2>📚 지난 회의록</h2>
+    <div class="prt-bar-mount" data-scope="liturgy"></div>
     <div id="meet-list"></div>
   </div>
 </section>
@@ -750,7 +759,7 @@ function renderMeetings(){
   box.innerHTML = keys.map(ym=>{
     const r = S.meetings[ym];
     const [y,m] = ym.split('-');
-    return `<div class="meet-item">
+    return `<div class="meet-item" data-ym="${esc(ym)}">
       <h3>${Number(y)}년 ${Number(m)}월 전례단 정기회의</h3>
       <div class="meet-meta">${esc(r.date)} · ${esc(r.place)}${r.count?` · 참석 ${esc(r.count)}명`:''}
         <button class="btn btn-sm no-print" onclick="editMeeting('${ym}')">수정</button>
@@ -762,6 +771,64 @@ function renderMeetings(){
   }).join('');
   hydratePhotos(box);
 }
+/* ── 회의록 기간 인쇄 (전례단 · 사목평의회 · 남성총구역 공통) ──
+   scope: 'liturgy' 또는 단체 키. 고른 기간의 회의록만 오래된 달부터 인쇄하고, 끝나면 목록을 다시 그린다. */
+function prtBar(scope){
+  const y = new Date().getFullYear();
+  return `<div class="prt-bar no-print" data-scope="${scope}">
+    <span>🖨 인쇄 기간</span>
+    <input type="month" data-prt="from" value="${y}-01" title="시작 월"> ~
+    <input type="month" data-prt="to" value="${ymNow()}" title="끝 월">
+    <button type="button" class="btn btn-sm" onclick="prtPreset('${scope}','year')">올해</button>
+    <button type="button" class="btn btn-sm" onclick="prtPreset('${scope}','lastyear')">작년</button>
+    <button type="button" class="btn btn-sm" onclick="prtPreset('${scope}','all')">전체</button>
+    <label style="font-size:12.5px"><input type="checkbox" data-prt="break" checked> 달마다 새 쪽</label>
+    <button type="button" class="btn btn-sm btn-p" onclick="printMeetRange('${scope}')">🖨 인쇄</button>
+  </div>`;
+}
+function prtListBox(scope){ return document.getElementById(scope==='liturgy' ? 'meet-list' : scope+'-list'); }
+function prtPreset(scope, kind){
+  const bar = document.querySelector(`.prt-bar[data-scope="${scope}"]`); if(!bar) return;
+  const f = bar.querySelector('[data-prt=from]'), t = bar.querySelector('[data-prt=to]');
+  const y = new Date().getFullYear();
+  if(kind==='year'){ f.value = y+'-01'; t.value = ymNow(); }
+  else if(kind==='lastyear'){ f.value = (y-1)+'-01'; t.value = (y-1)+'-12'; }
+  else {
+    const yms = [...prtListBox(scope).querySelectorAll('.meet-item[data-ym]')].map(d=>d.dataset.ym).sort();
+    f.value = yms[0] || ymNow(); t.value = yms[yms.length-1] || ymNow();
+  }
+}
+function printMeetRange(scope){
+  const bar = document.querySelector(`.prt-bar[data-scope="${scope}"]`), box = prtListBox(scope);
+  if(!bar || !box) return;
+  let a = bar.querySelector('[data-prt=from]').value || '0000-01', b = bar.querySelector('[data-prt=to]').value || '9999-12';
+  if(a > b) [a, b] = [b, a];
+  const items = [...box.querySelectorAll('.meet-item[data-ym]')];
+  const sel = items.filter(d=>d.dataset.ym >= a && d.dataset.ym <= b).sort((x,y)=>x.dataset.ym < y.dataset.ym ? -1 : 1);
+  if(!sel.length){ alert('고른 기간에 회의록이 없습니다.'); return; }
+  items.forEach(d=>{ if(!sel.includes(d)) d.classList.add('prt-hide'); });
+  sel.forEach(d=>box.appendChild(d));                     // 인쇄는 오래된 달부터
+  const label = scope==='liturgy' ? '전례단' : GROUPS[scope].label;
+  const ymTxt = s => { const [y,m] = s.split('-'); return y+'년 '+Number(m)+'월'; };
+  const title = document.createElement('div');
+  title.className = 'prt-title';
+  title.textContent = `${label} 회의록 (${ymTxt(sel[0].dataset.ym)} ~ ${ymTxt(sel[sel.length-1].dataset.ym)}, ${sel.length}건)`;
+  box.prepend(title);
+  document.body.classList.toggle('prt-break', bar.querySelector('[data-prt=break]').checked);
+  let restored = false;
+  const restore = () => {
+    if(restored) return; restored = true;
+    window.removeEventListener('afterprint', restore);
+    document.body.classList.remove('prt-break');
+    if(scope==='liturgy') renderMeetings(); else renderGroup(scope);
+  };
+  window.addEventListener('afterprint', restore);
+  window.print();
+  // 휴대폰 일부 브라우저는 afterprint 를 안 보낸다 → 화면으로 돌아오면 원래대로
+  setTimeout(()=>window.addEventListener('focus', restore, {once:true}), 1500);
+}
+document.querySelectorAll('.prt-bar-mount').forEach(m=>{ m.outerHTML = prtBar(m.dataset.scope); });
+
 function editMeeting(ym){ document.getElementById('meet-ym').value = ym; loadMeetingForm(); window.scrollTo({top:0,behavior:'smooth'}); }
 function delMeeting(ym){
   const ph = meetPhotos(ym), mf = meetFiles(ym);
@@ -2257,7 +2324,8 @@ function groupTabHtml(k){
     <div id="${k}-files" style="margin-top:8px"></div>
   </div>
   <div class="card">
-    <h2>📚 지난 ${G.label} 회의 <button class="btn btn-sm no-print" style="margin-left:auto" data-act="print">🖨 인쇄</button></h2>
+    <h2>📚 지난 ${G.label} 회의</h2>
+    ${prtBar(k)}
     <div id="${k}-list"></div>
   </div>`;
 }
@@ -2340,7 +2408,7 @@ function renderGroup(k){
       const head = r
         ? `${esc(r.date)}${r.place?' · '+esc(r.place):''}${r.count?` · 참석 ${esc(r.count)}명`:''}`
         : '회의록 미작성 (자료·사진만 등록됨)';
-      return `<div class="meet-item">
+      return `<div class="meet-item" data-ym="${esc(ym)}">
         <h3>${Number(y)}년 ${Number(m)}월 ${G.label} 회의</h3>
         <div class="meet-meta">${head}
           <button class="btn btn-sm no-print" data-act="edit" data-ym="${esc(ym)}">수정</button>
@@ -2441,7 +2509,6 @@ function bindGroupEvents(k){
     const b = e.target.closest('button[data-act]'); if(!b) return;
     const a = b.dataset.act, ym = b.dataset.ym, id = b.dataset.id;
     if(a==='save') saveGroup(k);
-    else if(a==='print') window.print();
     else if(a==='edit') editGroup(k, ym);
     else if(a==='del') delGroup(k, ym);
     else if(a==='dl') downloadGroupFile(k, ym, id, b);
