@@ -4,3 +4,6 @@
 
 # 구글 OAuth 비밀값 (공개 저장소에 올리지 않음)
 client_secret_*.json
+
+# graphify 로컬 분석 캐시 (저장소에 올리지 않음)
+graphify-out/
