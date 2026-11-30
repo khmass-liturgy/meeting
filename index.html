@@ -782,7 +782,7 @@ function renderMeetings(){
 function prtBar(scope){
   const y = new Date().getFullYear();
   return `<div class="prt-bar no-print" data-scope="${scope}">
-    <span>🖨 인쇄 기간</span>
+    <span>🖨 인쇄·저장 기간</span>
     <input type="month" data-prt="from" value="${y}-01" title="시작 월"> ~
     <input type="month" data-prt="to" value="${ymNow()}" title="끝 월">
     <button type="button" class="btn btn-sm" onclick="prtPreset('${scope}','year')">올해</button>
@@ -790,6 +790,7 @@ function prtBar(scope){
     <button type="button" class="btn btn-sm" onclick="prtPreset('${scope}','all')">전체</button>
     <label style="font-size:12.5px"><input type="checkbox" data-prt="break" checked> 달마다 새 쪽</label>
     <button type="button" class="btn btn-sm btn-p" onclick="printMeetRange('${scope}')">🖨 인쇄</button>
+    <button type="button" class="btn btn-sm" onclick="downloadMeetDocx('${scope}')" title="한글·Word·구글 문서에서 열 수 있는 Word 파일(.docx)로 내려받기">📄 Word로 저장</button>
   </div>`;
 }
 function prtListBox(scope){ return document.getElementById(scope==='liturgy' ? 'meet-list' : scope+'-list'); }
@@ -834,6 +835,152 @@ function printMeetRange(scope){
   setTimeout(()=>window.addEventListener('focus', restore, {once:true}), 1500);
 }
 document.querySelectorAll('.prt-bar-mount').forEach(m=>{ m.outerHTML = prtBar(m.dataset.scope); });
+
+/* ── 회의록을 Word 파일(.docx)로 내려받기 ──
+   한글·MS Word·구글 문서·휴대폰 문서 앱에서 열린다. 외부 라이브러리 없이 만든다:
+   docx = XML 몇 개를 zip 으로 묶은 것이라, 압축 없는(stored) zip 을 직접 쓴다.
+   회의록의 서식(굵게·기울임·밑줄·취소선·글자색·형광펜·크기·정렬·목록)은 Word 서식으로 옮긴다.
+   사진·첨부 파일은 넣지 않고 '첨부: 사진 n장' 처럼 개수만 적는다. */
+const ZIP_CRC = (()=>{ const t = new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1); t[n] = c>>>0; } return t; })();
+function zipCrc32(b){ let c = 0xFFFFFFFF; for(let i=0;i<b.length;i++) c = ZIP_CRC[(c ^ b[i]) & 0xFF] ^ (c>>>8); return (c ^ 0xFFFFFFFF)>>>0; }
+function zipStored(files, mime){
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  files.forEach(f=>{
+    const nm = enc.encode(f.name), d = typeof f.data==='string' ? enc.encode(f.data) : f.data, crc = zipCrc32(d);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,0,true);
+    lh.setUint16(10,0,true); lh.setUint16(12,0x21,true); lh.setUint32(14,crc,true); lh.setUint32(18,d.length,true);
+    lh.setUint32(22,d.length,true); lh.setUint16(26,nm.length,true); lh.setUint16(28,0,true);
+    parts.push(new Uint8Array(lh.buffer), nm, d);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true);
+    ch.setUint16(10,0,true); ch.setUint16(12,0,true); ch.setUint16(14,0x21,true); ch.setUint32(16,crc,true);
+    ch.setUint32(20,d.length,true); ch.setUint32(24,d.length,true); ch.setUint16(28,nm.length,true);
+    ch.setUint16(30,0,true); ch.setUint16(32,0,true); ch.setUint16(34,0,true); ch.setUint16(36,0,true);
+    ch.setUint32(38,0,true); ch.setUint32(42,off,true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + d.length;
+  });
+  const cdSize = central.reduce((a,b)=>a+b.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true);
+  end.setUint32(12,cdSize,true); end.setUint32(16,off,true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], {type: mime});
+}
+const DX_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+function dxEsc(s){ return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+let dxColorCtx = null;
+function dxHex(c){   // 어떤 CSS 색이든 RRGGBB 로. 투명·알 수 없는 색은 ''
+  if(!c || /transparent|inherit|initial/i.test(c)) return '';
+  const m = String(c).match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/i);
+  if(m){ if(m[4]!==undefined && Number(m[4])===0) return ''; return [m[1],m[2],m[3]].map(x=>Number(x).toString(16).padStart(2,'0')).join('').toUpperCase(); }
+  try{
+    dxColorCtx = dxColorCtx || document.createElement('canvas').getContext('2d');
+    dxColorCtx.fillStyle = '#000'; dxColorCtx.fillStyle = c;
+    const v = dxColorCtx.fillStyle; return /^#[0-9a-f]{6}$/i.test(v) ? v.slice(1).toUpperCase() : '';
+  }catch(e){ return ''; }
+}
+function dxSize(v){   // CSS 글자 크기 → Word 반(半)포인트. 본문은 21(10.5pt)
+  const K = {'xx-small':14,'x-small':16,'small':18,'medium':21,'large':26,'x-large':30,'xx-large':38,'xxx-large':48};
+  if(K[v]) return K[v];
+  const m = String(v).match(/^([\d.]+)(px|pt|em|rem|%)$/); if(!m) return 0;
+  const n = Number(m[1]);
+  return Math.round(m[2]==='pt' ? n*2 : m[2]==='px' ? n*1.5 : m[2]==='%' ? 21*n/100 : 21*n);
+}
+function dxRun(text, f){
+  const p = [];
+  if(f.b) p.push('<w:b/><w:bCs/>');
+  if(f.i) p.push('<w:i/><w:iCs/>');
+  if(f.s) p.push('<w:strike/>');
+  if(f.color) p.push('<w:color w:val="'+f.color+'"/>');
+  if(f.sz) p.push('<w:sz w:val="'+f.sz+'"/><w:szCs w:val="'+f.sz+'"/>');
+  if(f.u) p.push('<w:u w:val="single"/>');
+  if(f.bg) p.push('<w:shd w:val="clear" w:color="auto" w:fill="'+f.bg+'"/>');
+  return '<w:r>'+(p.length ? '<w:rPr>'+p.join('')+'</w:rPr>' : '')+'<w:t xml:space="preserve">'+dxEsc(text)+'</w:t></w:r>';
+}
+function dxPara(runs, o={}){
+  const pp = [];
+  if(o.pageBreak) pp.push('<w:pageBreakBefore/>');
+  if(o.after!=null) pp.push('<w:spacing w:after="'+o.after+'"/>');
+  if(o.jc) pp.push('<w:jc w:val="'+o.jc+'"/>');
+  return '<w:p>'+(pp.length ? '<w:pPr>'+pp.join('')+'</w:pPr>' : '')+runs.join('')+'</w:p>';
+}
+// 회의록 서식 html → Word 문단들
+function dxFromHtml(html){
+  const t = document.createElement('template'); t.innerHTML = rteClean(html);
+  const paras = []; let runs = [], jc = '';
+  const flush = (force) => { if(runs.length || force) paras.push(dxPara(runs, {jc})); runs = []; };
+  const BLOCK = /^(DIV|P|LI|H[1-6]|BLOCKQUOTE|PRE|TR|TABLE|UL|OL|CENTER|HR)$/;
+  const walk = (node, f) => node.childNodes.forEach(ch=>{
+    if(ch.nodeType===3){ const s = ch.nodeValue.replace(/ /g,' ').replace(/[\r\n]+/g,' '); if(s) runs.push(dxRun(s, f)); return; }
+    if(ch.nodeType!==1) return;
+    const tag = ch.tagName;
+    if(tag==='BR'){ flush(true); return; }
+    const g = Object.assign({}, f), st = ch.style;
+    if(/^(B|STRONG|H[1-6])$/.test(tag) || /bold|[6-9]00/.test(st.fontWeight)) g.b = true;
+    if(/^(I|EM)$/.test(tag) || st.fontStyle==='italic') g.i = true;
+    if(tag==='U' || /underline/.test(st.textDecoration+st.textDecorationLine)) g.u = true;
+    if(/^(S|STRIKE|DEL)$/.test(tag) || /line-through/.test(st.textDecoration+st.textDecorationLine)) g.s = true;
+    const col = dxHex(st.color || (tag==='FONT' && ch.getAttribute('color'))); if(col) g.color = col;
+    const bg = dxHex(st.backgroundColor); if(bg && bg!=='FFFFFF') g.bg = bg;
+    const fs = tag==='FONT' && ch.getAttribute('size') ? [0,16,18,21,26,30,38,48][Number(ch.getAttribute('size'))] : dxSize(st.fontSize); if(fs) g.sz = fs;
+    const blk = BLOCK.test(tag);
+    if(blk){ flush(false); const a = st.textAlign || (tag==='CENTER' ? 'center' : ''); jc = a==='center' ? 'center' : a==='right' ? 'right' : ''; }
+    if(tag==='LI'){ const ol = ch.parentElement && ch.parentElement.tagName==='OL'; runs.push(dxRun(ol ? ([...ch.parentElement.children].indexOf(ch)+1)+'. ' : '• ', g)); }
+    walk(ch, g);
+    if(tag==='TD' || tag==='TH') runs.push(dxRun('\t', g));
+    if(blk){ flush(false); jc = ''; }
+  });
+  walk(t.content, {});
+  flush(false);
+  return paras;
+}
+function dxFromText(text){ return String(text||'').split(/\r?\n/).map(line=>dxPara(line ? [dxRun(line, {})] : [])); }
+function meetDocxBlob(scope, list, title, pageEach){
+  const G = scope==='liturgy' ? null : GROUPS[scope];
+  const body = [ dxPara([dxRun(title, {b:true, sz:32, color:'6E1E2B'})], {after:240, jc:'center'}) ];
+  list.forEach(([ym, r], i)=>{
+    const [y,m] = ym.split('-').map(Number);
+    const head = y+'년 '+m+'월 '+(G ? G.label+' 회의' : '전례단 정기회의');
+    body.push(dxPara([dxRun(head, {b:true, sz:28, color:'6E1E2B'})], {pageBreak: pageEach && i>0, after:60}));
+    const meta = [r.date, r.place, r.count ? '참석 '+r.count+'명' : ''].filter(Boolean).join(' · ');
+    if(meta) body.push(dxPara([dxRun(meta, {color:'8A7F72', sz:19})], {after:120}));
+    (r.html ? dxFromHtml(r.html) : dxFromText(r.content)).forEach(p=>body.push(p));
+    const ph = photoList(scope, ym).length, fl = (scope==='liturgy' ? meetFiles(ym) : grpFiles(scope, ym)).length;
+    const att = [ph ? '사진 '+ph+'장' : '', fl ? '파일 '+fl+'개' : ''].filter(Boolean).join(', ');
+    if(att) body.push(dxPara([dxRun('(첨부: '+att+' — 회의록 사이트에서 볼 수 있습니다)', {color:'8A7F72', sz:18})]));
+    if(!pageEach && i<list.length-1) body.push(dxPara([]), dxPara([dxRun('────────────────────', {color:'BBBBBB'})], {after:120}));
+  });
+  const xml = h => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+h;
+  const files = [
+    {name:'[Content_Types].xml', data: xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')},
+    {name:'_rels/.rels', data: xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')},
+    {name:'word/_rels/document.xml.rels', data: xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')},
+    {name:'word/styles.xml', data: xml('<w:styles '+DX_NS+'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="맑은 고딕" w:eastAsia="맑은 고딕" w:hAnsi="맑은 고딕" w:cs="맑은 고딕"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="ko-KR" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="312" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>')},
+    {name:'word/document.xml', data: xml('<w:document '+DX_NS+'><w:body>'+body.join('')+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>')}
+  ];
+  return zipStored(files, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+}
+function downloadMeetDocx(scope){
+  const bar = document.querySelector(`.prt-bar[data-scope="${scope}"]`); if(!bar) return;
+  let a = bar.querySelector('[data-prt=from]').value || '0000-01', b = bar.querySelector('[data-prt=to]').value || '9999-12';
+  if(a > b) [a, b] = [b, a];
+  const recs = scope==='liturgy' ? S.meetings : grp(scope).meetings;
+  const list = Object.keys(recs||{}).filter(ym=>ym>=a && ym<=b && recs[ym]).sort().map(ym=>[ym, recs[ym]]);
+  if(!list.length){ alert('고른 기간에 회의록이 없습니다.'); return; }
+  const label = scope==='liturgy' ? '전례단' : GROUPS[scope].label;
+  const ymTxt = s => { const [y,m] = s.split('-'); return y+'년 '+Number(m)+'월'; };
+  const first = list[0][0], last = list[list.length-1][0];
+  const title = `${label} 회의록 (${first===last ? ymTxt(first) : ymTxt(first)+' ~ '+ymTxt(last)}, ${list.length}건)`;
+  const blob = meetDocxBlob(scope, list, title, bar.querySelector('[data-prt=break]').checked);
+  const fname = `${label}_회의록_${first===last ? first : first+'_'+last}.docx`;
+  const url = URL.createObjectURL(blob);
+  const el = document.createElement('a'); el.href = url; el.download = fname;
+  document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  return fname;
+}
 
 function editMeeting(ym){ document.getElementById('meet-ym').value = ym; loadMeetingForm(); window.scrollTo({top:0,behavior:'smooth'}); }
 function delMeeting(ym){
