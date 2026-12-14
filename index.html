@@ -213,8 +213,16 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .sched-nm:hover{background:#FFF3C4}
 .sched-nm.on{background:#FFD54F;font-weight:700;text-decoration:none}
 .sched-imgs{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
-.sched-imgs .si{position:relative}
-.sched-imgs img{max-width:min(100%,560px);border:1px solid var(--line);border-radius:6px;cursor:zoom-in;display:block}
+.sched-imgs .si{position:relative;width:min(100%,600px)}
+.sched-imgs img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;cursor:zoom-in;display:block}
+.sched-hit{position:absolute;border:none;padding:0;margin:0;background:transparent;border-radius:3px;cursor:pointer}
+.sched-hit:hover{background:rgba(255,213,79,.35);outline:1px solid rgba(183,121,31,.5)}
+.sched-hit.on{background:rgba(255,193,7,.45);outline:2px solid #E0A100}
+.sched-edit{background:#fff;border:1px solid var(--gold-l);border-radius:10px;padding:10px 12px;margin:4px 0 10px}
+.se-tbl{border-collapse:collapse;font-size:13px}
+.se-tbl th,.se-tbl td{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;white-space:nowrap}
+.se-in{padding:4px 6px;font-size:13px}
+.se-unsure{background:#FFF1A8!important;border-color:#E0A100!important}
 .sched-pick{background:#FFFBEA;border:1px solid #F1DE9B;border-radius:10px;padding:10px 12px;margin:4px 0 8px}
 .sched-pick ul{margin:6px 0 8px 1.2em;columns:2;column-gap:24px;font-size:13.5px}
 @media(max-width:640px){ .sched-pick ul{columns:1} }
@@ -331,18 +339,22 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       </span>
     </h2>
     <div class="row no-print" style="margin-bottom:8px">
-      <label class="btn btn-sm" style="cursor:pointer">🖼 전례표 이미지 올리기<input type="file" accept="image/*,.bmp" style="display:none" onchange="uploadSchedImage(this)"></label>
-      <button class="btn btn-sm" onclick="renderSched(true)" title="시간표 작성기에서 고친 내용을 다시 불러옵니다">🔄 시간표 다시 불러오기</button>
+      <label class="btn btn-sm btn-p" style="cursor:pointer">🖼 전례표 이미지 올리기<input type="file" accept="image/*,.bmp" style="display:none" onchange="uploadSchedImage(this)"></label>
+      <button class="btn btn-sm" id="sched-reread" onclick="schedOcrStored()" title="저장된 전례표 이미지에서 이름·시간을 다시 읽습니다">🔍 이미지에서 다시 읽기</button>
+      <button class="btn btn-sm" id="sched-edit-btn" onclick="schedEditOpen()" title="읽은 시간표를 확인하고 고칩니다">✏️ 읽은 내용 확인·고치기</button>
       <span class="status" id="sched-status"></span>
     </div>
-    <div id="sched-imgs"></div>
-    <div class="row no-print" style="margin:10px 0 6px">
+    <div id="sched-edit"></div>
+    <div class="row no-print" style="margin:4px 0 6px">
       <label style="font-size:13.5px">이름 고르기 <select id="sched-name" onchange="schedPick(this.value)"><option value="">— 이름 —</option></select></label>
-      <span class="hint" style="margin:0">아래 표에서 이름을 눌러도 됩니다.</span>
+      <span class="hint" style="margin:0">전례표 이미지에서 이름을 눌러도 됩니다.</span>
     </div>
     <div id="sched-pick"></div>
-    <div id="sched-grid"></div>
-    <p class="hint no-print">표는 <b>전례단 시간표 작성기</b>에 저장된 자료로 만듭니다(같은 로그인). 이미지는 그 달 회의록의 사진으로 저장되고, 파일 이름이 <b>2612</b>처럼 연·월이면 그 달(2026년 12월)에 자동으로 들어갑니다.</p>
+    <div id="sched-imgs"></div>
+    <details class="no-print" style="margin-top:8px"><summary style="cursor:pointer;font-size:13.5px;color:var(--wine)">📋 읽은 시간표를 표로 보기</summary><div id="sched-grid"></div></details>
+    <p class="hint no-print">전례표 이미지를 올리면 그 달 회의록의 사진으로 저장하고, 이미지에서 <b>날짜·시간·해설·독서 이름</b>을 자동으로 읽습니다(단원 명부의 이름과 맞춰 봄).
+      읽은 결과를 확인하고 <b>[저장]</b>하면 이미지 속 이름을 눌러 그 사람의 일정을 고르고 캘린더에 넣을 수 있습니다.
+      파일 이름이 <b>2612</b>처럼 연·월이면 그 달(2026년 12월)에 자동으로 들어갑니다. 처음 읽을 때 글자 인식 도구(약 5MB)를 내려받느라 조금 걸립니다.</p>
   </div>
   <div class="card">
     <h2>📚 지난 회의록</h2>
@@ -559,7 +571,8 @@ let S = {
   groups: {},        // 사목평의회·남성총구역: { 키: {meetings, files} } — 아래 '단체 회의' 참고
   events: {},        // 일정 달력: { id: {date,start,end,group,title,place,memo,gid,dirty,...} } — 아래 '일정 달력' 참고
   evDel: {},         // 구글에서도 지워야 할 일정 id
-  gcal: {}           // 구글 캘린더 동기화 설정 { clientId, calId }
+  gcal: {},          // 구글 캘린더 동기화 설정 { clientId, calId }
+  scheds: {}         // 전례표: 시간표 작성기에서 가져온 사본 { "YYYY-MM": {days:{날짜:[슬롯]}, src, toolSavedAt, importedAt} }
 };
 
 let finYM  = ymNow();
@@ -1011,81 +1024,424 @@ function meetDocxBlob(scope, list, title, pageEach){
   return zipStored(files, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
 /* ════════════════════════ 전례표 (해설·독서 시간표) ════════════════════════
-   표의 내용은 '전례단 시간표 작성기'(khmass-liturgy/liturgy)가 같은 Firebase 의 jeonrye/liturgy 에
-   저장한 자료를 읽어 만든다: { json: JSON 문자열, savedAt }.
-     json.scheduleData["YYYY-MM-DD"] = [{time, note, haesul, dok1, dok2(null=2독서 없음), extraDoks[]}]  ← 작업 중인 시간표
-     json.archive["YYYY-MM"].schedule  = 같은 모양                                                  ← 달마다 '최종 저장'한 것
-   이미지에서 글자를 읽지 않으므로 이름·시간이 틀릴 일이 없다. 이미지는 그 달 회의록 사진으로 따로 보관한다.
-   이름을 고르면 그 사람의 봉사 일정을 일정 달력(S.events, 구글 동기화)에 넣거나 휴대폰 캘린더 파일(.ics)로 준다. */
-const SCHED_PATH = 'jeonrye/liturgy';
-let schedYM = ymNow(), schedSelName = '', schedCache = null, schedList = [], schedSrc = '';
-function schedMove(d){ schedYM = ymAdd(schedYM, d); schedSelName = ''; renderSched(); }
+   달마다 올리는 전례표 이미지를 그 달 회의록 사진으로 저장하고, 이미지에서 글자를 읽어(OCR)
+   날짜·시간·해설·독서 이름을 뽑는다. 읽은 결과는 사람이 확인·고친 뒤 S.scheds[YYYY-MM] 에 저장한다:
+     { imgId, imgW, imgH, src, importedAt,
+       days:{ "YYYY-MM-DD":[ {id, time, note, haesul, dok1, dok2(null=2독서 없음), extraDoks[]} ] },
+       boxes:[ {sid(슬롯 id), role:'haesul'|'dok1'|'dok2', x,y,w,h(이미지 픽셀)} ] }   ← 이미지 위 이름 누르기 자리
+   글자 읽기 순서: ① 표의 선(가로·세로)을 찾아 주(週)·요일 칸을 나누고, 칸 안의 선으로 미사별 블록을 나눈다
+                  ② 블록마다 4배로 키워 흑백으로 만든 뒤 Tesseract(한국어)로 두 번 읽는다(그냥 / 명부 글자만 허용)
+                  ③ 이름은 단원 명부의 이름과 자모 단위로 견주어 가장 가까운 이름을 고르고, 애매하면 '확인 필요'로 표시
+   글자 인식 도구(tesseract.js)는 처음 읽을 때만 jsDelivr 에서 받는다(버전 고정, 본체는 SRI 해시 확인). */
+let schedYM = ymNow(), schedSelName = '', schedList = [], schedDraft = null;
+const OCR_JS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const OCR_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+const OCR_OPTS = { workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+  corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+  langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/kor@1.0.0/4.0.0_best_int' };
+// 글자가 흐려 시간이 깨졌을 때 맞춰 볼 교하성당 미사 시간 (앞쪽이 우선)
+const SCHED_TIMES = ['10:00','06:00','11:00','18:00','19:30','20:00','09:00'];
+const SCHED_NOTES = ['성모신심','성시간','민족화해','추모','성소','천사','찬미','회합','성탄','부활','위령'];
+const SCHED_DOW = ['일','월','화','수','목','금','토'];
+const SCHED_ROLE = { haesul:'해설', dok1:'1독서', dok2:'2독서' };
+function schedMove(d){ schedYM = ymAdd(schedYM, d); schedSelName = ''; schedDraft = null; renderSched(); }
 function schedTime(t){ const m = String(t||'').match(/^(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2,'0')+':'+m[2] : ''; }
 function schedAddMin(t, n){ const [h,m] = t.split(':').map(Number); const x = Math.min(h*60+m+n, 23*60+59); return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
-const SCHED_DOW = ['일','월','화','수','목','금','토'];
 function schedDayTxt(ds){ const [y,m,d] = ds.split('-').map(Number); return m+'/'+d+'('+SCHED_DOW[new Date(y,m-1,d).getDay()]+')'; }
-async function schedLoad(force){
-  if(schedCache && !force) return schedCache;
-  if(!fbDB || !firebase.auth().currentUser) throw new Error('로그인하면 시간표를 불러옵니다.');
-  const v = (await fbDB.ref(SCHED_PATH).get()).val();
-  if(!v || !v.json) throw new Error('시간표 작성기에 저장된 자료가 없습니다.');
-  schedCache = { data: JSON.parse(v.json), savedAt: v.savedAt || '' };
-  return schedCache;
+function schedRec(ym){ return (S.scheds || {})[ym || schedYM] || null; }
+function schedImgs(ym){ return photoList('liturgy', ym).filter(p=>p.kind==='sched'); }
+// 슬롯 하나의 역할별 이름 (2독서가 없는 미사의 1독서는 '독서')
+function schedRoles(s){
+  const out = [];
+  const nodok2 = s.dok2===null || s.dok2===undefined;
+  if(s.haesul) out.push(['haesul','해설',s.haesul]);
+  if(s.dok1) out.push(['dok1', nodok2 ? '독서' : '1독서', s.dok1]);
+  if(s.dok2) out.push(['dok2','2독서',s.dok2]);
+  (s.extraDoks||[]).forEach((n,i)=>{ if(n) out.push(['x'+i,(i+3)+'독서',n]); });
+  return out;
 }
-// 그 달의 날짜별 슬롯: 작업 중 시간표에 이름이 있으면 그것, 없으면 '최종 저장'본
-function schedDays(data, ym){
-  const hasName = s => s && (s.haesul || s.dok1 || s.dok2 || (s.extraDoks||[]).some(Boolean));
-  const sd = data.scheduleData || {};
-  const keys = Object.keys(sd).filter(d=>d.startsWith(ym+'-'));
-  if(keys.some(d=>(sd[d]||[]).some(hasName))){ const o = {}; keys.forEach(d=>o[d] = sd[d] || []); return { src:'작업 중 시간표', days:o }; }
-  const a = (data.archive || {})[ym];
-  if(a && a.schedule) return { src:'최종 저장본', days:a.schedule };
-  return { src:'', days:{} };
-}
-// 날짜·시간·역할·이름 목록으로 펼친다
 function schedFlatten(days){
   const out = [];
-  Object.keys(days).sort().forEach(ds=>{
-    (days[ds] || []).forEach(s=>{
-      if(!s) return;
-      const time = schedTime(s.time), note = s.note || '';
-      const push = (role, name) => { name = String(name||'').trim(); if(name) out.push({ date:ds, time, note, role, name }); };
-      push('해설', s.haesul);
-      push(s.dok2===null || s.dok2===undefined ? '독서' : '1독서', s.dok1);
-      push('2독서', s.dok2);
-      (s.extraDoks || []).forEach((n,i)=>push((i+3)+'독서', n));
-    });
+  Object.keys(days||{}).sort().forEach(ds=>{
+    (days[ds] || []).forEach(s=>{ if(!s) return; schedRoles(s).forEach(([k,role,name])=>{ name = String(name).trim(); if(name) out.push({ date:ds, time:schedTime(s.time), note:s.note||'', role, name, sid:s.id }); }); });
   });
   return out.sort((a,b)=> a.date!==b.date ? (a.date<b.date?-1:1) : (a.time<b.time?-1:a.time>b.time?1:0));
 }
-function schedImgs(ym){ return photoList('liturgy', ym).filter(p=>p.kind==='sched'); }
-async function renderSched(force){
+
+/* ── 이름 맞추기 (자모 단위) ── */
+const HJ_CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', HJ_JUNG='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ',
+      HJ_JONG=['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+function hjJamo(s){ return [...String(s)].map(ch=>{ const c = ch.charCodeAt(0)-0xAC00; if(c<0||c>11171) return ch; return HJ_CHO[Math.floor(c/588)]+HJ_JUNG[Math.floor(c%588/28)]+HJ_JONG[c%28]; }).join(''); }
+function lev(a, b){ const m=a.length, n=b.length; let prev = Array.from({length:n+1},(_,j)=>j); for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++) cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev = cur; } return prev[n]; }
+function schedRoster(){ return [...new Set([...(S.roster||[]), ...(S.members||[]).map(m=>m.name), ...(S.leftMembers||[]).map(m=>m.name)].map(n=>String(n||'').trim()).filter(n=>/^[가-힣]{2,5}$/.test(n)))]; }
+function ocrCleanName(t){ return String(t).replace(/^\s*[12]\s*-\s*/, '').replace(/^[0Oo9ㅇ]\s*(?=[가-힣])/, '이').replace(/[^가-힣]/g, ''); }
+function ocrNameScores(t, roster){
+  const s = ocrCleanName(t); if(!s) return null;
+  const js = hjJamo(s), o = {};
+  roster.forEach(n=>{ const jn = hjJamo(n); let syl = 0; [...s].forEach(ch=>{ if(n.includes(ch)) syl++; }); o[n] = 1 - lev(js, jn)/Math.max(js.length, jn.length) + syl*0.08; });
+  return { s, o };
+}
+// 읽은 글자 → 시간. exact: 깨끗하게 읽힘 / cands: 깨진 숫자와 가장 가까운 미사 시간들(같은 거리면 여럿)
+function ocrTimeInfo(t){
+  t = String(t||'');
+  let m = t.match(/(\d{1,2})\s*시\s*(\d{2})?/); if(m && +m[1]<24) return { exact: String(+m[1]).padStart(2,'0')+':'+(m[2]||'00'), cands:[] };
+  const u = t.replace(/[\]|lI]/g, '1');
+  m = u.match(/(\d{1,2})\s*[:;]\s*(\d{2})/);
+  if(m && +m[1]>=5 && +m[1]<=22 && /^(00|30)$/.test(m[2])) return { exact: String(+m[1]).padStart(2,'0')+':'+m[2], cands:[] };
+  const dg = u.replace(/7(?=\d)/g,'1').replace(/[^0-9]/g,''); if(dg.length < 3) return { exact:'', cands:[] };
+  let bd = 9, cands = [];
+  SCHED_TIMES.forEach(k=>{ const d = lev(dg, k.replace(':','').replace(/^0/,'')); if(d < bd){ bd = d; cands = [k]; } else if(d === bd) cands.push(k); });
+  return { exact:'', cands: bd <= 2 ? cands : [], dist: bd };
+}
+function ocrNormTime(t){ const i = ocrTimeInfo(t); return i.exact || i.cands[0] || ''; }
+function ocrNormNote(t){
+  const raw = String(t||'').replace(/[^가-힣]/g,''); if(!raw) return '';
+  let best = '', bs = 0; const jr = hjJamo(raw);
+  SCHED_NOTES.forEach(n=>{ const jn = hjJamo(n); const sc = 1 - lev(jr, jn)/Math.max(jr.length, jn.length); if(sc > bs){ bs = sc; best = n; } });
+  return '(' + (bs >= 0.5 ? best : raw) + ')';
+}
+
+/* ── 표 구조 찾기 ── */
+function schedFindGrid(ctx, W, H){
+  const d = ctx.getImageData(0, 0, W, H).data;
+  const dark = new Uint8Array(W*H), gray = new Uint8Array(W*H);
+  for(let p=0; p<W*H; p++){
+    const i = p*4, L = 0.299*d[i]+0.587*d[i+1]+0.114*d[i+2], sat = Math.max(d[i],d[i+1],d[i+2]) - Math.min(d[i],d[i+1],d[i+2]);
+    dark[p] = L < 110 ? 1 : 0; gray[p] = (L > 180 && L < 238 && sat < 25) ? 1 : 0;
+  }
+  const runH = (y, xa, xb) => { let b=0, c=0; for(let x=xa; x<xb; x++){ if(dark[y*W+x]){ c++; if(c>b) b=c; } else c=0; } return b; };
+  const runV = (x, ya, yb) => { let b=0, c=0; for(let y=ya; y<yb; y++){ if(dark[y*W+x]){ c++; if(c>b) b=c; } else c=0; } return b; };
+  const group = arr => { const out = []; arr.forEach(v=>{ if(out.length && v - out[out.length-1][1] <= 3) out[out.length-1][1] = v; else out.push([v,v]); }); return out.map(g=>Math.round((g[0]+g[1])/2)); };
+  const vs = [], hs = [];
+  for(let x=0; x<W; x++) if(runV(x, 0, H) > H*0.5) vs.push(x);
+  for(let y=0; y<H; y++) if(runH(y, 0, W) > W*0.5) hs.push(y);
+  const cols = group(vs), rows = group(hs);
+  if(cols.length !== 8) throw new Error('표의 요일 칸을 찾지 못했습니다 (세로선 '+cols.length+'개). 표 전체가 반듯하게 나온 이미지인지 확인해 주세요.');
+  // 가로선 사이 띠 중 회색 띠(요일·날짜 줄)를 빼면 주(週)별 칸이 남는다
+  const weeks = [];
+  for(let i=0; i<rows.length-1; i++){
+    const ya = rows[i]+1, yb = rows[i+1]-1; if(yb - ya < 25) continue;
+    let g = 0, n = 0; for(let y=ya; y<yb; y+=2) for(let x=cols[0]+2; x<cols[7]-2; x+=3){ g += gray[y*W+x]; n++; }
+    if(g/n > 0.4) continue;
+    weeks.push([ya, yb]);
+  }
+  if(weeks.length < 4 || weeks.length > 6) throw new Error('표의 주(週) 칸을 찾지 못했습니다 ('+weeks.length+'줄).');
+  const blocks = [];
+  weeks.forEach((wk, wi)=>{
+    for(let ci=0; ci<7; ci++){
+      const xa = cols[ci]+2, xb = cols[ci+1]-1, ya = wk[0]+1, yb = wk[1];
+      const hl = [], vl = [];
+      for(let y=ya; y<yb; y++) if(runH(y, xa, xb) > (xb-xa)*0.7) hl.push(y);
+      for(let x=xa; x<xb; x++) if(runV(x, ya, yb) > (yb-ya)*0.6) vl.push(x);
+      const xs = [xa, ...group(vl), xb], ys = [ya, ...group(hl), yb];
+      for(let i=0; i<xs.length-1; i++) for(let j=0; j<ys.length-1; j++){
+        const b = { wi, ci, si:i, sj:j, x: xs[i]+1, y: ys[j]+1, w: xs[i+1]-xs[i]-2, h: ys[j+1]-ys[j]-2 };
+        if(b.w > 15 && b.h > 15) blocks.push(b);
+      }
+    }
+  });
+  return { cols, weeks, blocks };
+}
+function loadTesseract(){
+  if(window.Tesseract) return Promise.resolve();
+  return new Promise((res, rej)=>{
+    const s = document.createElement('script');
+    s.src = OCR_JS; s.integrity = OCR_SRI; s.crossOrigin = 'anonymous';
+    s.onload = ()=>res(); s.onerror = ()=>rej(new Error('글자 인식 도구를 불러오지 못했습니다 (인터넷 연결 확인)'));
+    document.head.appendChild(s);
+  });
+}
+// 이미지(src: blob/data URL) → 읽은 시간표 초안
+async function schedOcr(src, ym, say){
+  const img = new Image(); img.src = src; await img.decode();
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c0 = document.createElement('canvas'); c0.width = W; c0.height = H;
+  const x0 = c0.getContext('2d', {willReadFrequently:true}); x0.fillStyle = '#fff'; x0.fillRect(0,0,W,H); x0.drawImage(img, 0, 0);
+  const grid = schedFindGrid(x0, W, H);
+  const [y, m] = ym.split('-').map(Number);
+  const firstDow = new Date(y, m-1, 1).getDay(), last = new Date(y, m, 0).getDate();
+  const dateOf = (wi, ci) => { const dn = 1 - firstDow + wi*7 + ci; return (dn>=1 && dn<=last) ? ym+'-'+String(dn).padStart(2,'0') : ''; };
+  const blocks = grid.blocks.filter(b=>dateOf(b.wi, b.ci));
+  say('글자 인식 도구를 준비하는 중…');
+  await loadTesseract();
+  const roster = schedRoster();
+  const wl = [...new Set((roster.join('') + '해설독서' + SCHED_NOTES.join('') + '시분0123456789:()-').split(''))].join('') + ' ';
+  const worker = await Tesseract.createWorker('kor', 1, OCR_OPTS);
+  const SC = 4, crops = [];
+  try{
+    await worker.setParameters({ tessedit_pageseg_mode:'6' });
+    for(const b of blocks){
+      const c = document.createElement('canvas'); c.width = b.w*SC + 40; c.height = b.h*SC + 40;
+      const x = c.getContext('2d', {willReadFrequently:true}); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height);
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(c0, b.x, b.y, b.w, b.h, 20, 20, b.w*SC, b.h*SC);
+      const id = x.getImageData(0,0,c.width,c.height), p = id.data; let n = 0;
+      for(let i=0; i<p.length; i+=4){ const v = (0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]) < 150 ? 0 : 255; if(!v) n++; p[i]=p[i+1]=p[i+2]=v; }
+      x.putImageData(id, 0, 0);
+      crops.push(n < 200 ? null : c);
+    }
+    const readAll = async (label) => {
+      const out = [];
+      for(let i=0; i<crops.length; i++){
+        say(label+' ('+(i+1)+'/'+crops.length+')');
+        if(!crops[i]){ out.push([]); continue; }
+        const { data } = await worker.recognize(crops[i]);
+        out.push((data.lines||[]).map(l=>({ t: l.text.trim(), bb: l.bbox })).filter(l=>l.t));
+      }
+      return out;
+    };
+    const passA = await readAll('이미지 글자 읽는 중');
+    await worker.setParameters({ tessedit_char_whitelist: wl });
+    const passB = await readAll('이름 한 번 더 확인하는 중');
+    const res = schedParse(blocks, passA, passB, dateOf, roster, SC);
+    await worker.setParameters({ tessedit_char_whitelist: '' });
+    await schedRefineNames(worker, c0, res, roster, say);
+    return { W, H, ...res };
+  } finally { try{ await worker.terminate(); }catch(e){} }
+}
+// 확실하지 않은 이름은 그 이름 줄만 잘라 더 크게(6배·8배), 한 줄 모드로 다시 읽어 점수를 더한다.
+// (12월 전례표 시험에서 블록 단위로 애매했던 이름 21개가 이 단계에서 모두 바르게 읽혔다)
+async function schedRefineNames(worker, c0, res, roster, say){
+  const slotById = {}; Object.values(res.days).forEach(l=>l.forEach(s=>slotById[s.id] = s));
+  const todo = res.unsure.filter(u=>!/:time$/.test(u)).map(u=>{ const [sid, role] = u.split(':'); return { u, sid, role, b: res.boxes.find(x=>x.sid===sid && x.role===role) }; }).filter(t=>t.b && slotById[t.sid]);
+  if(!todo.length) return;
+  await worker.setParameters({ tessedit_pageseg_mode:'7' });
+  const variants = [{sc:6, th:175}, {sc:8, th:160}];
+  const done = new Set();
+  for(let k=0; k<todo.length; k++){
+    const t = todo[k]; say('애매한 이름 다시 읽는 중 ('+(k+1)+'/'+todo.length+')');
+    const tot = {}; roster.forEach(n=>tot[n] = 0);
+    for(const v of variants){
+      const pad = 3, bx = Math.max(0, t.b.x-pad), by = Math.max(0, t.b.y-pad), bw = t.b.w+pad*2, bh = t.b.h+pad*2;
+      const c = document.createElement('canvas'); c.width = bw*v.sc + 40; c.height = bh*v.sc + 40;
+      const x = c.getContext('2d', {willReadFrequently:true}); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height);
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(c0, bx, by, bw, bh, 20, 20, bw*v.sc, bh*v.sc);
+      const id = x.getImageData(0,0,c.width,c.height), p = id.data;
+      for(let i=0; i<p.length; i+=4){ const g = (0.299*p[i]+0.587*p[i+1]+0.114*p[i+2]) < v.th ? 0 : 255; p[i]=p[i+1]=p[i+2]=g; }
+      x.putImageData(id, 0, 0);
+      const { data } = await worker.recognize(c);
+      const sc = ocrNameScores(String(data.text||'').trim(), roster);
+      if(sc) roster.forEach(n=>tot[n] += sc.o[n]);
+    }
+    const srt = roster.slice().sort((p,q)=>tot[q]-tot[p]);
+    const best = tot[srt[0]]/variants.length, gap = (tot[srt[0]] - (tot[srt[1]]||0))/variants.length;
+    if(best >= 0.85 && gap >= 0.2){ slotById[t.sid][t.role] = srt[0]; done.add(t.u); }
+  }
+  res.unsure = res.unsure.filter(u=>!done.has(u));
+}
+// 블록별로 읽은 줄들 → 슬롯(시간·메모·해설·1/2독서) + 이미지 위 이름 자리
+function schedParse(blocks, passA, passB, dateOf, roster, SC){
+  const isLabel = t => { const r = t.replace(/\s/g,''); return /^(해설|혜설|예설|애설|에설|설|해)$/.test(r) || /^[12]?(독|도)[가-힣ㅅ^]?$/.test(r) || /^[-_|]+$/.test(r); };
+  const roleOfLabel = t => { const r = t.replace(/\s/g,''); if(/설|해/.test(r) && !/독/.test(r)) return 'haesul'; if(/^1/.test(r)) return 'dok1'; if(/^2/.test(r)) return 'dok2'; if(/독|도/.test(r)) return 'dok'; return ''; };
+  const nameCands = lines => lines.filter(l=>!/[()]/.test(l.t) && !/\d{2}|\d\s*시/.test(l.t) && !isLabel(l.t))
+    .map(l=>({ l, sc: ocrNameScores(l.t, roster) })).filter(x=>x.sc && x.sc.s.length>=1 && Math.max(...Object.values(x.sc.o)) >= 0.45);
+  const days = {}, boxes = [], unsure = [];
+  let sidN = 0;
+  // 시간: 깨끗하게 읽힌 것 먼저 모으고, 깨진 것은 다른 주(週)의 같은 자리(같은 요일·같은 칸) 시간을 참고해 고른다
+  const tinfo = blocks.map((b, bi)=>{
+    for(const l of (passA[bi] || [])){ const i = ocrTimeInfo(l.t.replace(/\([^)]*\)?/,'')); if(i.exact || i.cands.length) return i; }
+    return { exact:'', cands:[] };
+  });
+  const seen = {};
+  blocks.forEach((b, bi)=>{ const k = b.ci+'|'+b.si+'|'+b.sj; if(tinfo[bi].exact){ seen[k] = seen[k] || {}; seen[k][tinfo[bi].exact] = (seen[k][tinfo[bi].exact]||0) + 1; } });
+  const pickTime = (b, bi) => {
+    const i = tinfo[bi]; if(i.exact) return { time: i.exact, sure: true };
+    if(!i.cands.length) return { time:'', sure:false };
+    const cnt = seen[b.ci+'|'+b.si+'|'+b.sj] || {};
+    const best = i.cands.slice().sort((p,q)=>(cnt[q]||0)-(cnt[p]||0))[0];
+    const sure = (cnt[best]||0) > 0 ? true : (i.cands.length===1 && i.dist<=1);
+    return { time: best, sure };
+  };
+  blocks.forEach((b, bi)=>{
+    const A = passA[bi] || [], B = passB[bi] || [];
+    if(!A.length) return;
+    const ds = dateOf(b.wi, b.ci);
+    // 시간·메모
+    const pt = pickTime(b, bi);
+    let time = pt.time, note = '';
+    A.forEach(l=>{ const pm = l.t.match(/\(([^)]*)\)?/); if(pm && !note) note = ocrNormNote(pm[1]); });
+    // 이름 (두 번 읽은 결과의 점수를 더해 고른다)
+    const na = nameCands(A).filter(x=>x.sc.s.length>=2), nb = nameCands(B);
+    const picks = na.map((x, k)=>{
+      const y2 = nb.length===na.length ? nb[k] : null, tot = {};
+      roster.forEach(n=>{ tot[n] = x.sc.o[n] + (y2 ? y2.sc.o[n]*(y2.sc.s.length>=2 ? 1 : 0.6) : 0); });
+      const srt = roster.slice().sort((p,q)=>tot[q]-tot[p]);
+      const div = y2 ? (y2.sc.s.length>=2 ? 2 : 1.6) : 1, best = tot[srt[0]]/div, gap = (tot[srt[0]] - (tot[srt[1]]||0))/div;
+      return { name: srt[0], sure: best >= 0.7 && gap >= 0.12, raw: x.l.t, bb: x.l.bb, line: A.indexOf(x.l) };
+    });
+    if(!picks.length && !time) return;
+    // 역할: 이름 앞의 '해설'·'1독'·'2독'·'독' 표시, '1-이름'·'2-이름' 표기, 없으면 순서대로
+    const slot = { id: 's'+(++sidN).toString(36), time, note, haesul:'', dok1:'', dok2:null, extraDoks:[] };
+    const hasDok2 = A.some(l=>/^\s*2\s*(독|도|-)/.test(l.t)) || picks.length >= 3;
+    if(hasDok2) slot.dok2 = '';
+    picks.forEach(pk=>{
+      let role = '';
+      const pre = pk.raw.match(/^\s*([12])\s*-/);
+      if(pre) role = pre[1]==='1' ? 'dok1' : 'dok2';
+      for(let i=pk.line-1; !role && i>=0; i--){ if(isLabel(A[i].t)){ role = roleOfLabel(A[i].t); break; } if(picks.some(q=>q.line===i)) break; }
+      if(role==='dok') role = 'dok1';
+      if(!role || slot[role]){ role = !slot.haesul ? 'haesul' : !slot.dok1 ? 'dok1' : (hasDok2 && !slot.dok2) ? 'dok2' : ''; }
+      if(!role){ slot.extraDoks.push(pk.name); return; }
+      slot[role] = pk.name;
+      if(!pk.sure) unsure.push(slot.id+':'+role);
+      if(pk.bb) boxes.push({ sid: slot.id, role, x: Math.round(b.x + (pk.bb.x0-20)/SC), y: Math.round(b.y + (pk.bb.y0-20)/SC), w: Math.max(8, Math.round((pk.bb.x1-pk.bb.x0)/SC)), h: Math.max(6, Math.round((pk.bb.y1-pk.bb.y0)/SC)) });
+    });
+    if(!time || !pt.sure) unsure.push(slot.id+':time');
+    (days[ds] = days[ds] || []).push(slot);
+  });
+  Object.values(days).forEach(list=>list.sort((p,q)=>(p.time||'99')<(q.time||'99')?-1:1));
+  return { days, boxes, unsure };
+}
+
+/* ── 올리기·읽기 ── */
+// 파일 이름에서 연·월 찾기: 2612 → 2026-12, 2026-12 / 202612 / 2026년 12월
+function schedYmFromName(name){
+  const b = String(name||'').replace(/\.[^.]+$/, '');
+  let m = b.match(/(20\d{2})\s*[-_.년 ]?\s*(\d{1,2})(?!\d)/);
+  if(m && +m[2]>=1 && +m[2]<=12) return m[1]+'-'+String(+m[2]).padStart(2,'0');
+  m = b.match(/(?:^|\D)(\d{2})(\d{2})(?:\D|$)/);
+  if(m && +m[2]>=1 && +m[2]<=12) return '20'+m[1]+'-'+m[2];
+  return '';
+}
+function schedSay(t, c){ const st = document.getElementById('sched-status'); if(!st) return; st.textContent = t; st.style.color = c==='bad' ? 'var(--bad)' : c==='ok' ? 'var(--ok)' : 'var(--muted)'; }
+async function schedRunOcr(src, ym, imgId){
+  try{
+    const r = await schedOcr(src, ym, t=>schedSay(t));
+    const n = schedFlatten(r.days).length;
+    if(!n){ schedSay('이미지에서 이름을 찾지 못했습니다. [✏️ 읽은 내용 확인·고치기]에서 직접 넣을 수 있습니다.', 'bad'); schedDraft = { ym, imgId, imgW:r.W, imgH:r.H, days:{}, boxes:[], unsure:[] }; schedEditRender(); return; }
+    schedDraft = { ym, imgId, imgW: r.W, imgH: r.H, days: r.days, boxes: r.boxes, unsure: r.unsure };
+    schedSay('✅ '+n+'개를 읽었습니다. 아래에서 확인하고 [저장]을 눌러 주세요'+(r.unsure.length ? ' (노란 칸 '+r.unsure.length+'개는 이미지와 꼭 비교해 주세요)' : ''), 'ok');
+    schedEditRender();
+  }catch(e){ schedSay('❌ '+(e.message||e), 'bad'); }
+}
+async function uploadSchedImage(input){
+  const f = input.files && input.files[0]; input.value = '';
+  if(!f) return;
+  const fromName = schedYmFromName(f.name);
+  const ym = fromName || schedYM;
+  if(ym !== schedYM){ schedYM = ym; schedSelName = ''; schedDraft = null; renderSched(); }
+  const [y,m] = ym.split('-').map(Number);
+  const before = new Set(schedImgs(ym).map(p=>p.id));
+  const ok = await uploadPhotos('liturgy', {files:[f], value:''}, { ym, kind:'sched', st:'sched-status', maxSide:2400, q:0.92 });
+  if(!ok) return;
+  const added = schedImgs(ym).find(p=>!before.has(p.id));
+  schedSay('✅ '+y+'년 '+m+'월 회의록에 전례표 이미지를 저장했습니다'+(fromName?' (파일 이름으로 달을 찾음)':'')+' — 이제 이름을 읽습니다…', 'ok');
+  renderSched();
+  const url = URL.createObjectURL(f);
+  try{ await schedRunOcr(url, ym, added ? added.id : ''); } finally { URL.revokeObjectURL(url); }
+}
+async function schedOcrStored(){
+  const imgs = schedImgs(schedYM);
+  if(!imgs.length){ schedSay('이 달 전례표 이미지가 없습니다. 먼저 [🖼 전례표 이미지 올리기]를 해 주세요', 'bad'); return; }
+  const p = imgs[imgs.length-1];
+  schedSay('이미지를 불러오는 중…');
+  let src; try{ src = await photoUrl(p.id); }catch(e){ schedSay('❌ 이미지를 불러오지 못했습니다: '+grpErr(e), 'bad'); return; }
+  await schedRunOcr(src, schedYM, p.id);
+}
+
+/* ── 읽은 내용 확인·고치기 ── */
+function schedEditOpen(){
+  const rec = schedRec();
+  if(!schedDraft || schedDraft.ym !== schedYM){
+    const img = schedImgs(schedYM).slice(-1)[0];
+    schedDraft = rec ? JSON.parse(JSON.stringify(Object.assign({ ym: schedYM, unsure: [] }, rec)))
+                     : { ym: schedYM, imgId: img ? img.id : '', imgW: img ? img.w : 0, imgH: img ? img.h : 0, days:{}, boxes:[], unsure:[] };
+    schedDraft.unsure = schedDraft.unsure || [];
+  }
+  schedEditRender();
+}
+function schedEditRender(){
+  const box = document.getElementById('sched-edit'); if(!box) return;
+  const D = schedDraft;
+  if(!D || D.ym !== schedYM){ box.innerHTML = ''; return; }
+  const [y,m] = schedYM.split('-').map(Number), last = new Date(y, m, 0).getDate();
+  const uns = new Set(D.unsure || []);
+  const rows = [];
+  Object.keys(D.days).sort().forEach(ds=>{
+    (D.days[ds] || []).forEach(s=>{
+      const inp = (k, v, ph, w) => `<input class="se-in${uns.has(s.id+':'+k)?' se-unsure':''}" data-sid="${esc(s.id)}" data-k="${k}" value="${esc(v==null?'':v)}" placeholder="${ph}" style="width:${w}px" list="${k==='time'?'':'sched-dl'}">`;
+      rows.push(`<tr><td>${esc(schedDayTxt(ds))}</td>
+        <td>${inp('time', s.time, '10:00', 62)}</td><td>${inp('note', s.note, '(메모)', 80)}</td>
+        <td>${inp('haesul', s.haesul, '해설', 70)}</td><td>${inp('dok1', s.dok1, '독서', 70)}</td>
+        <td>${s.dok2===null||s.dok2===undefined ? `<button class="btn btn-sm" data-se-act="add2" data-sid="${esc(s.id)}" title="2독서 칸 추가">＋</button>` : inp('dok2', s.dok2, '2독서', 70)}</td>
+        <td><button class="btn btn-sm btn-danger" data-se-act="del" data-sid="${esc(s.id)}" title="이 미사 칸 삭제">✕</button></td></tr>`);
+    });
+  });
+  const dayOpts = Array.from({length:last}, (_,i)=>{ const ds = schedYM+'-'+String(i+1).padStart(2,'0'); return `<option value="${ds}">${schedDayTxt(ds)}</option>`; }).join('');
+  box.innerHTML = `<div class="sched-edit">
+    <div style="font-weight:700;color:var(--wine);margin-bottom:4px">✏️ ${y}년 ${m}월 전례표 — 읽은 내용 확인·고치기</div>
+    <div class="hint" style="margin:0 0 6px"><span class="se-unsure" style="padding:0 6px">노란 칸</span>은 글자가 흐려 확실하지 않은 것입니다. 아래 이미지와 비교해 고친 뒤 [저장]을 눌러 주세요. 이름은 명부에서 고르거나 직접 쓸 수 있습니다.</div>
+    <datalist id="sched-dl">${schedRoster().sort((a,b)=>a.localeCompare(b,'ko')).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="tbl-scroll"><table class="se-tbl"><thead><tr><th>날짜</th><th>시간</th><th>메모</th><th>해설</th><th>(1)독서</th><th>2독서</th><th></th></tr></thead>
+      <tbody>${rows.join('') || '<tr><td colspan="7" class="empty">읽은 칸이 없습니다. 아래에서 미사 칸을 추가하세요.</td></tr>'}</tbody></table></div>
+    <div class="row" style="margin-top:8px">
+      <select id="se-add-day">${dayOpts}</select>
+      <button class="btn btn-sm" data-se-act="addslot">＋ 미사 칸 추가</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-sm" data-se-act="cancel">닫기</button>
+      <button class="btn btn-sm btn-p" data-se-act="save">💾 저장</button>
+    </div></div>`;
+}
+function schedDraftSlot(sid){ for(const ds of Object.keys(schedDraft.days)){ const s = (schedDraft.days[ds]||[]).find(x=>x.id===sid); if(s) return [ds, s]; } return [null, null]; }
+function schedEditSave(){
+  const D = schedDraft; if(!D) return;
+  let bad = 0;
+  Object.values(D.days).forEach(list=>list.forEach(s=>{
+    const t = schedTime(s.time) || ocrNormTime(s.time);
+    if(s.time && !t) bad++;
+    s.time = t || s.time || '';
+    if(s.note && !/^\(.*\)$/.test(s.note)) s.note = '('+s.note.replace(/[()]/g,'')+')';
+    ['haesul','dok1'].forEach(k=>{ s[k] = String(s[k]||'').trim(); });
+    if(s.dok2!==null && s.dok2!==undefined) s.dok2 = String(s.dok2).trim();
+  }));
+  if(bad && !confirm('시간 형식이 이상한 칸이 '+bad+'개 있습니다 (예: 10:00). 그대로 저장할까요?')) return;
+  Object.keys(D.days).forEach(ds=>{ D.days[ds] = D.days[ds].filter(s=>s.time || s.haesul || s.dok1 || s.dok2); if(!D.days[ds].length) delete D.days[ds]; });
+  const sids = new Set(); Object.values(D.days).forEach(l=>l.forEach(s=>sids.add(s.id)));
+  S.scheds = S.scheds || {};
+  S.scheds[schedYM] = { imgId: D.imgId||'', imgW: D.imgW||0, imgH: D.imgH||0, src:'이미지에서 읽음', importedAt: new Date().toISOString(),
+    days: D.days, boxes: (D.boxes||[]).filter(b=>sids.has(b.sid)) };
+  schedDraft = null;
+  persist();
+  schedSay('✅ 저장했습니다. 이제 이미지 속 이름을 눌러 고를 수 있습니다', 'ok');
+  renderSched();
+}
+document.getElementById('sched-card') && document.getElementById('sched-card').addEventListener('input', e=>{
+  const el = e.target.closest('.se-in'); if(!el || !schedDraft) return;
+  const [, s] = schedDraftSlot(el.dataset.sid); if(!s) return;
+  s[el.dataset.k] = el.value;
+  el.classList.remove('se-unsure');
+  schedDraft.unsure = (schedDraft.unsure||[]).filter(u=>u!==el.dataset.sid+':'+el.dataset.k);
+});
+
+/* ── 그리기 ── */
+function renderSched(){
   const card = document.getElementById('sched-card'); if(!card) return;
   const [y,m] = schedYM.split('-').map(Number);
   document.getElementById('sched-title').textContent = y+'년 '+m+'월';
-  // 이미지
-  const imgBox = document.getElementById('sched-imgs'), imgs = schedImgs(schedYM);
-  imgBox.innerHTML = imgs.length ? '<div class="sched-imgs">'+imgs.map(p=>
-      `<span class="si"><img class="ph" data-ok="1" data-pid="${esc(p.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" alt="${esc(p.name)}" title="${esc(p.name)} (누르면 크게)">`
-      +`<button class="ph-x no-print" data-photo-del="${esc(p.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" title="전례표 이미지 삭제">✕</button></span>`).join('')+'</div>'
-    : '<div class="hint no-print" style="margin:0">이 달 전례표 이미지가 아직 없습니다.</div>';
+  const rec = schedRec(), imgs = schedImgs(schedYM);
+  const days = rec ? (rec.days || {}) : {};
+  schedList = schedFlatten(days);
+  document.getElementById('sched-reread').style.display = imgs.length ? '' : 'none';
+  // 이미지 (+ 읽은 이름 자리 위에 누를 수 있는 단추)
+  const imgBox = document.getElementById('sched-imgs');
+  const main = rec && rec.imgId && imgs.find(p=>p.id===rec.imgId) ? imgs.find(p=>p.id===rec.imgId) : imgs[imgs.length-1];
+  const slotById = {}; Object.values(days).forEach(l=>l.forEach(s=>slotById[s.id] = s));
+  const W = (rec && rec.imgW) || (main && main.w) || 1, H = (rec && rec.imgH) || (main && main.h) || 1;
+  const hits = (rec && main && rec.imgId===main.id ? (rec.boxes||[]) : []).map(b=>{
+    const s = slotById[b.sid]; const nm = s ? String(s[b.role]||'').trim() : ''; if(!nm) return '';
+    const pad = 2;
+    return `<button type="button" class="sched-hit" data-nm="${esc(nm)}" title="${esc(nm)}" style="left:${((b.x-pad)/W*100).toFixed(2)}%;top:${((b.y-pad)/H*100).toFixed(2)}%;width:${((b.w+pad*2)/W*100).toFixed(2)}%;height:${((b.h+pad*2)/H*100).toFixed(2)}%"></button>`;
+  }).join('');
+  imgBox.innerHTML = main
+    ? `<div class="sched-imgs"><div class="si"><img class="ph" data-ok="1" data-pid="${esc(main.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" alt="${esc(main.name)}">${hits}
+        <button class="ph-x no-print" data-photo-del="${esc(main.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" title="전례표 이미지 삭제">✕</button></div></div>
+       ${imgs.length > 1 ? '<div class="hint">이 달 전례표 이미지가 '+imgs.length+'장 있습니다 (마지막에 올린 것을 보여 줍니다).</div>' : ''}`
+    : '<div class="hint no-print" style="margin:0">이 달 전례표 이미지가 아직 없습니다. [🖼 전례표 이미지 올리기]로 올려 주세요.</div>';
   imgBox.querySelectorAll('img.ph').forEach(async im=>{ try{ im.src = await photoUrl(im.dataset.pid); }catch(e){ im.alt = '이미지를 불러오지 못했습니다'; } });
-  // 시간표 자료
-  const grid = document.getElementById('sched-grid');
-  if(!schedCache || force) grid.innerHTML = '<div class="hint">시간표를 불러오는 중…</div>';
-  let data;
-  try{ data = (await schedLoad(force)).data; }
-  catch(e){
-    schedList = []; schedFillNames(); document.getElementById('sched-pick').innerHTML = '';
-    grid.innerHTML = '<div class="hint">'+esc(e.code==='PERMISSION_DENIED' ? '시간표 작성기 자료를 읽을 권한이 없습니다.' : (e.message||String(e)))+'</div>';
-    return;
-  }
-  if(schedYM !== y+'-'+String(m).padStart(2,'0')) return;   // 불러오는 사이 달을 바꿨으면 새 달 그리기에 맡긴다
-  const r = schedDays(data, schedYM);
-  schedSrc = r.src; schedList = schedFlatten(r.days);
   schedFillNames();
-  grid.innerHTML = schedList.length ? schedGridHtml(r.days)
-    : '<div class="hint">시간표 작성기에 '+y+'년 '+m+'월 배정 자료가 없습니다. 시간표 작성기에서 이 달을 만들고 저장하면 여기에 나옵니다.</div>';
+  document.getElementById('sched-grid').innerHTML = schedList.length ? schedGridHtml(days) : '<div class="hint">아직 읽은 시간표가 없습니다.</div>';
+  schedEditRender();
   schedPick(schedSelName, true);
 }
 function schedFillNames(){
@@ -1102,8 +1458,7 @@ function schedGridHtml(days){
   const cell = d => {
     const ds = y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
     const dow = new Date(y, m-1, d).getDay();
-    const slots = (days[ds] || []).filter(s=>s && (s.haesul || s.dok1 || s.dok2 || (s.extraDoks||[]).some(Boolean)));
-    const html = slots.map(s=>{
+    const html = (days[ds] || []).filter(s=>s && schedRoles(s).length).map(s=>{
       const docs = [];
       if(s.dok1) docs.push((s.dok2===null||s.dok2===undefined ? '' : '1 ')+nm(s.dok1));
       if(s.dok2) docs.push('2 '+nm(s.dok2));
@@ -1116,20 +1471,16 @@ function schedGridHtml(days){
   };
   let rows = '', row = '';
   for(let i=0; i<first.getDay(); i++) row += '<td class="out"></td>';
-  for(let d=1; d<=last; d++){
-    row += cell(d);
-    if((first.getDay()+d) % 7 === 0){ rows += '<tr>'+row+'</tr>'; row = ''; }
-  }
+  for(let d=1; d<=last; d++){ row += cell(d); if((first.getDay()+d) % 7 === 0){ rows += '<tr>'+row+'</tr>'; row = ''; } }
   if(row){ const left = 7 - ((first.getDay()+last) % 7); for(let i=0;i<left;i++) row += '<td class="out"></td>'; rows += '<tr>'+row+'</tr>'; }
   const head = '<tr>'+SCHED_DOW.map((w,i)=>`<th class="${i===0?'sun':i===6?'sat':''}">${w}</th>`).join('')+'</tr>';
-  const saved = schedCache && schedCache.savedAt ? ' · 작성기 저장 '+new Date(schedCache.savedAt).toLocaleString('ko-KR') : '';
-  return `<div class="hint" style="margin:0 0 4px">${esc(schedSrc)}${esc(saved)}</div><div class="sched-wrap"><table class="sched">${head}${rows}</table></div>`;
+  return `<div class="sched-wrap"><table class="sched">${head}${rows}</table></div>`;
 }
 function schedMine(){ return schedList.filter(a=>a.name===schedSelName); }
 function schedPick(name, quiet){
   schedSelName = name || '';
   const sel = document.getElementById('sched-name'); if(sel && sel.value!==schedSelName) sel.value = schedSelName;
-  document.querySelectorAll('#sched-grid .sched-nm').forEach(b=>b.classList.toggle('on', !!schedSelName && b.dataset.nm===schedSelName));
+  document.querySelectorAll('#sched-card .sched-nm, #sched-card .sched-hit').forEach(b=>b.classList.toggle('on', !!schedSelName && b.dataset.nm===schedSelName));
   const box = document.getElementById('sched-pick');
   const mine = schedMine();
   if(!schedSelName || !mine.length){ box.innerHTML = ''; return; }
@@ -1209,31 +1560,21 @@ function schedToIcs(){
   if(st){ st.textContent = '✅ 파일을 받았습니다 — 휴대폰에서 열면 캘린더에 추가됩니다.'; st.style.color = 'var(--ok)'; }
   return el.download;
 }
-// 파일 이름에서 연·월 찾기: 2612 → 2026-12, 2026-12 / 202612 / 2026년 12월
-function schedYmFromName(name){
-  const b = String(name||'').replace(/\.[^.]+$/, '');
-  let m = b.match(/(20\d{2})\s*[-_.년 ]?\s*(\d{1,2})(?!\d)/);
-  if(m && +m[2]>=1 && +m[2]<=12) return m[1]+'-'+String(+m[2]).padStart(2,'0');
-  m = b.match(/(?:^|\D)(\d{2})(\d{2})(?:\D|$)/);
-  if(m && +m[2]>=1 && +m[2]<=12) return '20'+m[1]+'-'+m[2];
-  return '';
-}
-async function uploadSchedImage(input){
-  const f = input.files && input.files[0]; input.value = '';
-  if(!f) return;
-  const fromName = schedYmFromName(f.name);
-  const ym = fromName || schedYM;
-  if(fromName && fromName !== schedYM){ schedYM = fromName; schedSelName = ''; renderSched(); }
-  const [y,m] = ym.split('-').map(Number);
-  const ok = await uploadPhotos('liturgy', {files:[f], value:''}, { ym, kind:'sched', st:'sched-status', maxSide:2400, q:0.92 });
-  if(ok){ const st = document.getElementById('sched-status'); st.textContent = '✅ '+y+'년 '+m+'월 회의록에 전례표 이미지를 저장했습니다'+(fromName?' (파일 이름으로 달을 찾음)':''); st.style.color = 'var(--ok)'; }
-  renderSched();
-}
 document.getElementById('sched-card') && document.getElementById('sched-card').addEventListener('click', e=>{
-  const b = e.target.closest('.sched-nm'); if(!b) return;
-  schedPick(b.dataset.nm === schedSelName ? '' : b.dataset.nm);
-});
-
+  const b = e.target.closest('.sched-nm, .sched-hit');
+  if(b){ e.stopPropagation(); schedPick(b.dataset.nm === schedSelName ? '' : b.dataset.nm); return; }
+  const a = e.target.closest('[data-se-act]'); if(!a || !schedDraft) return;
+  const act = a.dataset.seAct;
+  if(act==='save') schedEditSave();
+  else if(act==='cancel'){ schedDraft = null; schedEditRender(); }
+  else if(act==='del'){ const [ds] = schedDraftSlot(a.dataset.sid); if(ds){ schedDraft.days[ds] = schedDraft.days[ds].filter(s=>s.id!==a.dataset.sid); schedEditRender(); } }
+  else if(act==='add2'){ const [, s] = schedDraftSlot(a.dataset.sid); if(s){ s.dok2 = ''; schedEditRender(); } }
+  else if(act==='addslot'){
+    const ds = document.getElementById('se-add-day').value;
+    (schedDraft.days[ds] = schedDraft.days[ds] || []).push({ id:'n'+Date.now().toString(36), time:'', note:'', haesul:'', dok1:'', dok2:null, extraDoks:[] });
+    schedEditRender();
+  }
+}, true);
 function downloadMeetDocx(scope){
   const bar = document.querySelector(`.prt-bar[data-scope="${scope}"]`); if(!bar) return;
   let a = bar.querySelector('[data-prt=from]').value || '0000-01', b = bar.querySelector('[data-prt=to]').value || '9999-12';
@@ -3443,7 +3784,7 @@ let cloudBaseData = null;
      - 같은 항목을 양쪽이 다르게 고쳤으면 이 기기 내용이 이긴다
    배열은 id(건의·파일·사진) / name(단원) / 글자(출석부 명단)로 짝을 맞추고,
    짝을 맞출 수 없는 배열(회비 내역 줄)은 통째로 비교한다. */
-const SYNC_KEYS = ['meetings','suggestions','finance','members','leftMembers','attendance','roster','eventDates','groups','events','evDel','gcal'];
+const SYNC_KEYS = ['meetings','suggestions','finance','members','leftMembers','attendance','roster','eventDates','groups','events','evDel','gcal','scheds'];
 function syncSnapshot(src){
   const o = {};
   SYNC_KEYS.forEach(k=>{ if(src && src[k]!==undefined) o[k] = src[k]; });
@@ -3594,7 +3935,7 @@ function clearLocalData(){
   savedSeq = editSeq;
   try{ localStorage.removeItem(LS_KEY); }catch(e){}
   schedCache = null; schedList = []; schedSelName = '';   // 시간표 작성기 자료도 화면에서 지운다
-  S = { meetings:{}, suggestions:[], finance:{}, members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{} };
+  S = { meetings:{}, suggestions:[], finance:{}, members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{}, scheds:{} };
   finYM = ymNow();
   renderAll();
 }
@@ -3683,7 +4024,7 @@ async function conflictOverwrite(){
   SYNC_KEYS.forEach(k=>{ S[k] = merged[k]; });
   S.suggestions = S.suggestions||[]; S.members = S.members||[]; S.roster = S.roster||[]; S.leftMembers = S.leftMembers||[];
   S.meetings = S.meetings||{}; S.finance = S.finance||{}; S.attendance = S.attendance||{}; S.eventDates = S.eventDates||{};
-  S.groups = S.groups||{}; S.events = S.events||{}; S.evDel = S.evDel||{}; S.gcal = S.gcal||{};
+  S.groups = S.groups||{}; S.events = S.events||{}; S.evDel = S.evDel||{}; S.gcal = S.gcal||{}; S.scheds = S.scheds||{};
   groupsEnsure(); calEnsure();
   Object.values(S.finance).forEach(f=>{ f.rows = f.rows||[]; });
   saveLocal();
@@ -3720,12 +4061,13 @@ async function cloudLoad(){
     if(snap.exists()){
       const loaded = snap.val();
       loadingFromCloud = true;
-      ['meetings','suggestions','finance','members','attendance','roster','eventDates','groups','events','evDel','gcal'].forEach(k=>{
+      ['meetings','suggestions','finance','members','attendance','roster','eventDates','groups','events','evDel','gcal','scheds'].forEach(k=>{
         if(loaded[k]!==undefined) S[k]=loaded[k];
       });
       // Firebase는 빈 배열/객체를 저장하지 않으므로 기본형 보정
       S.suggestions = S.suggestions||[]; S.members = S.members||[]; S.roster = S.roster||[];
       S.leftMembers = loaded.leftMembers || [];   // 다른 기기에서 다 지웠으면(빈 배열은 저장 안 됨) 비워야 맞다
+      S.scheds = loaded.scheds || {};
       S.meetings = S.meetings||{}; S.finance = S.finance||{}; S.attendance = S.attendance||{};
       S.eventDates = S.eventDates||{};
       calEnsure();
