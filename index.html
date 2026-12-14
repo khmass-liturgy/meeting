@@ -1794,6 +1794,16 @@ function renderMeetFiles(){
   const html = ym ? meetFileRows(ym, true) : '';
   box.innerHTML = html || '<span class="hint">첨부된 전례표가 없습니다.</span>';
 }
+// 올리기 결과 한 줄: 올림 / 이미 있어 건너뜀 / 실패
+function uploadSummary(ok, skipped, fails){
+  const parts = [];
+  if(ok) parts.push('✅ '+ok+'개 올렸습니다');
+  if(skipped.length) parts.push('↩ 이미 올린 파일이라 건너뜀: '+skipped.join(', '));
+  if(fails.length) parts.push('❌ '+fails.length+'개 실패 — '+fails.join(' | '));
+  return [parts.join(' / ') || '올린 파일이 없습니다', fails.length ? 'bad' : 'ok'];
+}
+// 같은 달에 이름·크기가 같은 파일이 이미 있으면 같은 파일로 본다
+const sameUploaded = (list, f) => list.some(x=>x && x.name===f.name && Number(x.size)===f.size);
 async function uploadMeetFiles(input){
   const files = Array.from(input.files || []);
   input.value = '';   // 같은 파일을 다시 고를 수 있도록
@@ -1803,7 +1813,7 @@ async function uploadMeetFiles(input){
   if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
   if(!S.meetings[ym]) S.meetings[ym] = buildMeetRec(ym);   // 아직 저장 전이면 지금 입력한 글과 함께 기록을 만든다
-  let ok = 0; const fails = [];
+  let ok = 0; const fails = [], skipped = [];
   for(let i=0; i<files.length; i++){
     const f = files[i];
     grpMsg(st, '올리는 중 ('+(i+1)+'/'+files.length+') '+f.name, 'info');
@@ -1812,6 +1822,7 @@ async function uploadMeetFiles(input){
     if(!MEET_FILE_EXT.includes(ext)){ fails.push(f.name+': 엑셀(xlsx·xls·xlsm)이나 csv 파일만 올릴 수 있습니다'); continue; }
     if(f.size === 0){ fails.push(f.name+': 빈 파일'); continue; }
     if(f.size > GRP_MAX_BYTES){ fails.push(f.name+': '+fmtSize(f.size)+' — 7MB를 넘습니다'); continue; }
+    if(sameUploaded(meetFiles(ym), f)){ skipped.push(f.name); continue; }
     try{
       const data = await readAsBase64(f);
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
@@ -1826,8 +1837,7 @@ async function uploadMeetFiles(input){
     }catch(e){ fails.push(f.name+': '+grpErr(e)); }
   }
   renderMeetFiles(); renderMeetings();
-  if(fails.length) grpMsg(st, (ok?'✅ '+ok+'개 올림 / ':'')+'❌ '+fails.length+'개 실패 — '+fails.join(' | '), 'bad');
-  else grpMsg(st, '✅ '+ok+'개 올렸습니다', 'ok');
+  grpMsg(st, ...uploadSummary(ok, skipped, fails));
 }
 async function downloadStoredFile(id, name, btn){
   if(!fbDB || !firebase.auth().currentUser){ alert('로그인 후 받을 수 있습니다'); return; }
@@ -3237,7 +3247,7 @@ async function uploadGroupFiles(k, input){
   const ym = document.getElementById(k+'-ym').value;
   if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
-  let ok = 0; const fails = [], hwps = [];
+  let ok = 0; const fails = [], hwps = [], skipped = [];
   for(let i=0;i<files.length;i++){
     const f = files[i];
     grpMsg(st, `업로드 중 (${i+1}/${files.length}) ${f.name}`, 'info');
@@ -3246,6 +3256,11 @@ async function uploadGroupFiles(k, input){
     if(!GRP_EXT.includes(ext)){ fails.push(`${f.name}: 지원하지 않는 형식`); continue; }
     if(f.size === 0){ fails.push(`${f.name}: 빈 파일`); continue; }
     if(f.size > GRP_MAX_BYTES){ fails.push(`${f.name}: ${fmtSize(f.size)} — 7MB를 넘습니다. 파일을 줄여서 올려 주세요`); continue; }
+    if(sameUploaded(grpFiles(k, ym), f)){
+      skipped.push(f.name);
+      if(ext==='hwp' || ext==='hwpx') hwps.push(f);   // 첨부는 건너뛰어도 회의록에 글이 빠져 있으면 넣는다
+      continue;
+    }
     try{
       const data = await readAsBase64(f);
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2,8);
@@ -3262,12 +3277,15 @@ async function uploadGroupFiles(k, input){
     }catch(e){ fails.push(`${f.name}: ${grpErr(e)}`); }
   }
   renderGroup(k);
-  if(fails.length) grpMsg(st, `${ok?`✅ ${ok}개 올림 / `:''}❌ ${fails.length}개 실패 — ${fails.join(' | ')}`, 'bad');
-  else grpMsg(st, `✅ ${ok}개 올렸습니다`, 'ok');
+  const [msg, cls] = uploadSummary(ok, skipped, fails);
+  grpMsg(st, msg, cls);
   // 한글 회의 자료는 내용을 그 달 회의록에도 넣는다
   for(const f of hwps){
     grpMsg(st, '📝 "'+f.name+'" 내용을 회의록에 넣는 중…', 'info');
-    await groupFillFromHwp(k, ym, new Uint8Array(await f.arrayBuffer()), f.name);
+    const before = JSON.stringify(grp(k).meetings[ym] || null);
+    const filled = await groupFillFromHwp(k, ym, new Uint8Array(await f.arrayBuffer()), f.name);
+    // 회의록이 그대로면(이미 들어 있음) 올리기 결과를 다시 보여 준다. 넣지 못한 경고(쓰다 만 글 등)는 그대로 둔다.
+    if(filled && JSON.stringify(grp(k).meetings[ym] || null) === before && skipped.includes(f.name)) grpMsg(st, msg+' (회의록에도 이미 들어 있습니다)', cls);
   }
 }
 /* ── 한글 파일(hwp·hwpx) → 회의록 글 ──
@@ -3275,12 +3293,29 @@ async function uploadGroupFiles(k, input){
               레코드 단위로 읽어 문단 글자(HWPTAG_PARA_TEXT=67)를 모은다. 문단 머리(66)마다 한 줄 → 빈 줄도 유지.
    hwpx     : zip 안의 Contents/section*.xml 에서 <hp:p> 마다 <hp:t> 글자를 모은다.
    암호가 걸렸거나 '배포용' 문서는 읽을 수 없다. 표는 칸마다 한 줄로 나온다. */
+// hwp 본문 압축 풀기. 브라우저 내장 DecompressionStream 을 조각 단위로 읽는다:
+//  - 정상 파일도 압축 데이터 뒤에 군더더기 바이트가 붙어 있어 끝에서 오류가 나므로, 그 전까지 나온 것을 쓴다
+//  - 손상된 파일은 읽을 수 있는 데까지만 돌려준다 (SheetJS 의 압축 풀기는 손상 파일에서 끝없이 돌아 화면이 멈춰서 쓰지 않는다)
 async function inflateRawBytes(u8){
-  // SheetJS 의 압축 풀기를 먼저 쓴다. 브라우저 내장(DecompressionStream)은 hwp 본문 끝에 붙은 군더더기 바이트 때문에 실패한다.
-  try{ if(XLSX.CFB.utils && XLSX.CFB.utils._inflateRaw){ const out = XLSX.CFB.utils._inflateRaw(u8); if(out && out.length) return out instanceof Uint8Array ? out : new Uint8Array(out); } }catch(e){}
-  if(typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 한글 파일 압축 풀기를 지원하지 않습니다 (최신 크롬·사파리에서 해 주세요)');
-  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(s).arrayBuffer());
+  if(typeof DecompressionStream === 'undefined'){
+    // 아주 오래된 브라우저만: SheetJS 로 시도 (정상 파일은 문제없음)
+    if(XLSX.CFB.utils && XLSX.CFB.utils._inflateRaw){ const out = XLSX.CFB.utils._inflateRaw(u8); return out instanceof Uint8Array ? out : new Uint8Array(out); }
+    throw new Error('이 브라우저는 한글 파일 압축 풀기를 지원하지 않습니다 (최신 크롬·사파리에서 해 주세요)');
+  }
+  const ds = new DecompressionStream('deflate-raw');
+  const w = ds.writable.getWriter(); w.write(u8).catch(()=>{}); w.close().catch(()=>{});
+  const r = ds.readable.getReader(), chunks = []; let n = 0;
+  const limit = new Promise(res=>setTimeout(()=>res('timeout'), 15000));
+  while(true){
+    let x;
+    try{ x = await Promise.race([r.read(), limit]); }catch(e){ break; }   // 끝의 군더더기·손상 → 여기까지
+    if(x === 'timeout'){ try{ r.cancel(); }catch(_){} break; }
+    if(x.done) break;
+    chunks.push(x.value); n += x.value.length;
+  }
+  if(!n) throw new Error('한글 파일이 손상되어 본문을 읽을 수 없습니다');
+  const out = new Uint8Array(n); let o = 0; chunks.forEach(c=>{ out.set(c, o); o += c.length; });
+  return out;
 }
 // 표 → 줄: 한 줄짜리 칸만 있는 행은 "칸 | 칸 | 칸" 한 줄로, 여러 줄 칸이 있는 행은 칸마다 줄을 나눠 적는다
 function tableRowsToLines(rows){
@@ -3318,8 +3353,8 @@ function hwpRecordsText(u8){
   while(p + 4 <= u8.length){
     const h = dv.getUint32(p, true); p += 4;
     const tag = h & 0x3FF, level = (h >>> 10) & 0x3FF; let size = (h >>> 20) & 0xFFF;
-    if(size === 0xFFF){ if(p + 4 > u8.length) break; size = dv.getUint32(p, true); p += 4; }
-    if(p + size > u8.length) break;
+    if(size === 0xFFF){ if(p + 4 > u8.length){ paras.truncated = true; break; } size = dv.getUint32(p, true); p += 4; }
+    if(p + size > u8.length){ paras.truncated = true; break; }   // 본문이 중간에 끊김 (손상된 파일)
     if(tbl && level <= tbl.level) flushTable();
     if(tag === 71 && !tbl && size >= 4 && dv.getUint32(p, true) === 0x74626c20){   // CTRL_HEADER 'tbl '
       tbl = { level, rows:{}, cur:null };
@@ -3335,14 +3370,18 @@ function hwpRecordsText(u8){
     else if(tag === 67){ const s = hwpParaText(dv, p, size); if(paras.length) paras[paras.length-1] = s; else paras.push(s); }   // PARA_TEXT
     p += size;
   }
+  const cut = paras.truncated;
   flushTable();
+  if(cut) paras.truncated = true;
   return paras;
 }
 function cfbEntries(cfb){ return (cfb.FullPaths || []).map((path, i)=>({ path: path.replace(/^Root Entry\//,'').replace(/^\//,''), e: cfb.FileIndex[i] })); }
 async function hwpExtractText(buf){
   if(typeof XLSX === 'undefined' || !XLSX.CFB) throw new Error('파일 읽기 도구(SheetJS)를 불러오지 못했습니다');
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  const cfb = XLSX.CFB.read(u8, {type:'array'});
+  let cfb;
+  try{ cfb = XLSX.CFB.read(u8, {type:'array'}); }
+  catch(e){ throw new Error('한글 파일이 손상되었거나 읽을 수 없는 형식입니다'); }
   const ents = cfbEntries(cfb);
   // hwpx (zip)
   const secX = ents.filter(x=>/^Contents\/section\d+\.xml$/i.test(x.path)).sort((a,b)=>Number(a.path.match(/\d+/)[0]) - Number(b.path.match(/\d+/)[0]));
@@ -3391,12 +3430,18 @@ async function hwpExtractText(buf){
     if(props & 4) throw new Error('배포용 한글 문서라 내용을 읽을 수 없습니다');
     throw new Error('한글 파일에서 본문을 찾지 못했습니다');
   }
-  const out = [];
+  const out = []; let damaged = false;
   for(const x of secs){
     let data = x.e.content instanceof Uint8Array ? x.e.content : new Uint8Array(x.e.content);
-    if(props & 1) data = await inflateRawBytes(data);
-    out.push(...hwpRecordsText(data));
+    if(props & 1){
+      try{ data = await inflateRawBytes(data); }
+      catch(e){ if(out.length){ damaged = true; continue; } throw e; }
+    }
+    const paras = hwpRecordsText(data);
+    if(paras.truncated) damaged = true;
+    out.push(...paras);
   }
+  if(damaged) out.push('', '※ 한글 파일 일부가 손상되어 끝부분을 읽지 못했을 수 있습니다. 원본 파일과 비교해 주세요.');
   return out.join('\n');
 }
 // 작성칸 글과 저장된 글이 같은지 (편집기를 거치면 띄어쓰기·탭이 바뀌므로 공백은 무시하고 비교)
