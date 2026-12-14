@@ -1247,8 +1247,11 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
   blocks.forEach((b, bi)=>{ const k = b.ci+'|'+b.si+'|'+b.sj; if(tinfo[bi].exact){ seen[k] = seen[k] || {}; seen[k][tinfo[bi].exact] = (seen[k][tinfo[bi].exact]||0) + 1; } });
   const pickTime = (b, bi) => {
     const i = tinfo[bi]; if(i.exact) return { time: i.exact, sure: true };
-    if(!i.cands.length) return { time:'', sure:false };
     const cnt = seen[b.ci+'|'+b.si+'|'+b.sj] || {};
+    if(!i.cands.length){   // 시간을 전혀 못 읽음 → 다른 주 같은 자리에서 가장 많이 나온 시간으로 채우고 '확인 필요'
+      const top = Object.keys(cnt).sort((p,q)=>cnt[q]-cnt[p])[0];
+      return { time: top || '', sure: false };
+    }
     const best = i.cands.slice().sort((p,q)=>(cnt[q]||0)-(cnt[p]||0))[0];
     const sure = (cnt[best]||0) > 0 ? true : (i.cands.length===1 && i.dist<=1);
     return { time: best, sure };
