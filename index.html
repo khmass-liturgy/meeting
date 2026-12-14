@@ -3100,7 +3100,7 @@ function groupTabHtml(k){
       <input type="file" id="${k}-file" multiple accept=".hwp,.hwpx,.xls,.xlsx,.xlsm,.csv,.pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.zip">
       <span class="status" id="${k}-up-status"></span>
     </div>
-    <p class="hint">엑셀(xlsx·xls·xlsm·csv), 한글(hwp·hwpx), pdf, 워드(doc·docx), 파워포인트(ppt·pptx), txt, 이미지(jpg·png), zip 파일을 올릴 수 있습니다. 여러 개를 한꺼번에 선택해도 됩니다. 파일 1개당 <b>최대 7MB</b>입니다. 위에서 선택한 <b>회의 월</b>의 자료로 등록됩니다.</p>
+    <p class="hint">엑셀(xlsx·xls·xlsm·csv), 한글(hwp·hwpx), pdf, 워드(doc·docx), 파워포인트(ppt·pptx), txt, 이미지(jpg·png), zip 파일을 올릴 수 있습니다. 여러 개를 한꺼번에 선택해도 됩니다. 파일 1개당 <b>최대 7MB</b>입니다. 위에서 선택한 <b>회의 월</b>의 자료로 등록됩니다.<br><b>한글(hwp·hwpx) 파일</b>은 올리면 글 내용을 그 달 회의록에도 넣어 저장합니다(이미 글이 있으면 바꿀지·이어 붙일지 묻습니다). 전에 올린 한글 파일은 옆의 <b>[📝 회의록에 넣기]</b>로 넣을 수 있습니다.</p>
     <div id="${k}-files" style="margin-top:8px"></div>
   </div>
   <div class="card">
@@ -3164,6 +3164,7 @@ function groupFileRows(k, ym, withDelete){
       <span class="fname">${/[.](xlsx?|xlsm|csv)$/i.test(f.name||'') ? '📊' : '📄'} ${esc(f.name)}</span>
       <span class="fmeta">${fmtSize(f.size)} · ${esc(String(f.uploadedAt||'').slice(0,10))}</span>
       <button class="btn btn-sm no-print" data-act="dl" data-ym="${esc(ym)}" data-id="${esc(f.id)}">다운로드</button>
+      ${withDelete && /[.]hwpx?$/i.test(f.name||'') ? `<button class="btn btn-sm no-print" data-act="hwp" data-ym="${esc(ym)}" data-id="${esc(f.id)}" title="이 한글 파일의 글을 이 달 회의록에 넣습니다">📝 회의록에 넣기</button>` : ''}
       ${withDelete ? `<button class="btn btn-sm btn-danger no-print" data-act="rm" data-ym="${esc(ym)}" data-id="${esc(f.id)}">삭제</button>` : ''}
     </div>`).join('');
 }
@@ -3236,7 +3237,7 @@ async function uploadGroupFiles(k, input){
   const ym = document.getElementById(k+'-ym').value;
   if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
-  let ok = 0; const fails = [];
+  let ok = 0; const fails = [], hwps = [];
   for(let i=0;i<files.length;i++){
     const f = files[i];
     grpMsg(st, `업로드 중 (${i+1}/${files.length}) ${f.name}`, 'info');
@@ -3257,11 +3258,201 @@ async function uploadGroupFiles(k, input){
       grp(k).files[ym] = list;
       persist();
       ok++;
+      if(ext==='hwp' || ext==='hwpx') hwps.push(f);
     }catch(e){ fails.push(`${f.name}: ${grpErr(e)}`); }
   }
   renderGroup(k);
   if(fails.length) grpMsg(st, `${ok?`✅ ${ok}개 올림 / `:''}❌ ${fails.length}개 실패 — ${fails.join(' | ')}`, 'bad');
   else grpMsg(st, `✅ ${ok}개 올렸습니다`, 'ok');
+  // 한글 회의 자료는 내용을 그 달 회의록에도 넣는다
+  for(const f of hwps){
+    grpMsg(st, '📝 "'+f.name+'" 내용을 회의록에 넣는 중…', 'info');
+    await groupFillFromHwp(k, ym, new Uint8Array(await f.arrayBuffer()), f.name);
+  }
+}
+/* ── 한글 파일(hwp·hwpx) → 회의록 글 ──
+   hwp(5.0) : OLE 복합 파일. SheetJS 에 들어 있는 CFB 로 열고, BodyText/Section* 스트림(압축이면 raw deflate)을
+              레코드 단위로 읽어 문단 글자(HWPTAG_PARA_TEXT=67)를 모은다. 문단 머리(66)마다 한 줄 → 빈 줄도 유지.
+   hwpx     : zip 안의 Contents/section*.xml 에서 <hp:p> 마다 <hp:t> 글자를 모은다.
+   암호가 걸렸거나 '배포용' 문서는 읽을 수 없다. 표는 칸마다 한 줄로 나온다. */
+async function inflateRawBytes(u8){
+  // SheetJS 의 압축 풀기를 먼저 쓴다. 브라우저 내장(DecompressionStream)은 hwp 본문 끝에 붙은 군더더기 바이트 때문에 실패한다.
+  try{ if(XLSX.CFB.utils && XLSX.CFB.utils._inflateRaw){ const out = XLSX.CFB.utils._inflateRaw(u8); if(out && out.length) return out instanceof Uint8Array ? out : new Uint8Array(out); } }catch(e){}
+  if(typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 한글 파일 압축 풀기를 지원하지 않습니다 (최신 크롬·사파리에서 해 주세요)');
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+// 표 → 줄: 한 줄짜리 칸만 있는 행은 "칸 | 칸 | 칸" 한 줄로, 여러 줄 칸이 있는 행은 칸마다 줄을 나눠 적는다
+function tableRowsToLines(rows){
+  const out = [];
+  rows.forEach(cells=>{
+    const texts = cells.map(c=>c.map(s=>s.replace(/\s+$/,'')).filter((s,i,a)=>s.trim() || (i>0 && i<a.length-1)));
+    if(texts.every(t=>t.length <= 1)){ const line = texts.map(t=>(t[0]||'').trim()).join(' | ').replace(/^(\s*\|\s*)+|(\s*\|\s*)+$/g,''); if(line.trim()) out.push(line); }
+    else { texts.forEach(t=>{ if(t.length){ out.push(...t); } }); out.push(''); }
+  });
+  return out;
+}
+function hwpParaText(dv, p, size){
+  let s = '';
+  for(let i = p; i + 1 < p + size; ){
+    const c = dv.getUint16(i, true);
+    if(c >= 32){ s += String.fromCharCode(c); i += 2; continue; }
+    if(c === 10){ s += '\n'; i += 2; continue; }
+    if(c === 13 || c === 0 || (c >= 25 && c <= 29)){ i += 2; continue; }
+    if(c === 24){ s += '-'; i += 2; continue; }
+    if(c === 30 || c === 31){ s += ' '; i += 2; continue; }
+    if(c === 9) s += '\t';
+    i += 16;                                           // 확장·인라인 컨트롤은 8글자(16바이트) 차지
+  }
+  return s;
+}
+function hwpRecordsText(u8){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), paras = [];
+  let p = 0, tbl = null;   // tbl: { level, rows:{r:{c:[문단…]}}, cur:[문단…] } — 표 안 문단은 칸에 모은다
+  const flushTable = () => {
+    if(!tbl) return;
+    const rows = Object.keys(tbl.rows).map(Number).sort((a,b)=>a-b).map(r=>{ const row = tbl.rows[r]; return Object.keys(row).map(Number).sort((a,b)=>a-b).map(c=>row[c]); });
+    paras.push(...tableRowsToLines(rows));
+    tbl = null;
+  };
+  while(p + 4 <= u8.length){
+    const h = dv.getUint32(p, true); p += 4;
+    const tag = h & 0x3FF, level = (h >>> 10) & 0x3FF; let size = (h >>> 20) & 0xFFF;
+    if(size === 0xFFF){ if(p + 4 > u8.length) break; size = dv.getUint32(p, true); p += 4; }
+    if(p + size > u8.length) break;
+    if(tbl && level <= tbl.level) flushTable();
+    if(tag === 71 && !tbl && size >= 4 && dv.getUint32(p, true) === 0x74626c20){   // CTRL_HEADER 'tbl '
+      tbl = { level, rows:{}, cur:null };
+    } else if(tbl){
+      if(tag === 72 && level === tbl.level + 1 && size >= 12){                     // LIST_HEADER = 새 칸 (열·행 주소)
+        const col = dv.getUint16(p + 8, true), row = dv.getUint16(p + 10, true);
+        tbl.cur = []; (tbl.rows[row] = tbl.rows[row] || {})[col] = tbl.cur;
+      }
+      else if(tag === 66 && tbl.cur) tbl.cur.push('');
+      else if(tag === 67 && tbl.cur){ const s = hwpParaText(dv, p, size); if(tbl.cur.length) tbl.cur[tbl.cur.length-1] = s; else tbl.cur.push(s); }
+    }
+    else if(tag === 66) paras.push('');                // PARA_HEADER: 새 문단
+    else if(tag === 67){ const s = hwpParaText(dv, p, size); if(paras.length) paras[paras.length-1] = s; else paras.push(s); }   // PARA_TEXT
+    p += size;
+  }
+  flushTable();
+  return paras;
+}
+function cfbEntries(cfb){ return (cfb.FullPaths || []).map((path, i)=>({ path: path.replace(/^Root Entry\//,'').replace(/^\//,''), e: cfb.FileIndex[i] })); }
+async function hwpExtractText(buf){
+  if(typeof XLSX === 'undefined' || !XLSX.CFB) throw new Error('파일 읽기 도구(SheetJS)를 불러오지 못했습니다');
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const cfb = XLSX.CFB.read(u8, {type:'array'});
+  const ents = cfbEntries(cfb);
+  // hwpx (zip)
+  const secX = ents.filter(x=>/^Contents\/section\d+\.xml$/i.test(x.path)).sort((a,b)=>Number(a.path.match(/\d+/)[0]) - Number(b.path.match(/\d+/)[0]));
+  if(secX.length){
+    const lines = [];
+    const kids = (n, name) => Array.from(n.children || []).filter(c=>c.localName===name);
+    // 문단 하나 → 글자 줄 + (문단 안에 든 표는 행 단위로)
+    const paraOut = (pEl, out) => {
+      let s = ''; const tables = [];
+      const walk = n => Array.from(n.childNodes).forEach(ch=>{
+        if(ch.nodeType!==1) return;
+        if(ch.localName==='tbl'){ tables.push(ch); return; }
+        if(ch.localName==='p') return;
+        if(ch.localName==='t') s += ch.textContent;
+        else if(ch.localName==='tab') s += '\t';
+        else if(ch.localName==='lineBreak') s += '\n';
+        else walk(ch);
+      });
+      walk(pEl);
+      out.push(s);
+      tables.forEach(t=>{
+        const rows = Array.from(t.getElementsByTagName('*')).filter(n=>n.localName==='tr' && n.closest && true)
+          .filter(tr=>{ let a = tr.parentNode; while(a && a.localName!=='tbl') a = a.parentNode; return a===t; })
+          .map(tr=>Array.from(tr.children).filter(c=>c.localName==='tc').map(tc=>{
+            const cell = []; Array.from(tc.getElementsByTagName('*')).filter(n=>n.localName==='p').filter(pp=>{ let a = pp.parentNode; while(a && a.localName!=='tc') a = a.parentNode; return a===tc; })
+              .forEach(pp=>{ const tmp = []; paraOut(pp, tmp); cell.push(...tmp); });
+            return cell;
+          }));
+        out.push(...tableRowsToLines(rows));
+      });
+    };
+    secX.forEach(x=>{
+      const xml = new TextDecoder('utf-8').decode(x.e.content);
+      const doc = new DOMParser().parseFromString(xml, 'application/xml');
+      kids(doc.documentElement, 'p').forEach(pEl=>paraOut(pEl, lines));
+    });
+    return lines.join('\n');
+  }
+  // hwp 5.0
+  const fh = ents.find(x=>x.path==='FileHeader');
+  if(!fh) throw new Error('한글(hwp·hwpx) 파일이 아니거나 읽을 수 없는 형식입니다');
+  const props = new DataView(fh.e.content.buffer, fh.e.content.byteOffset).getUint32(36, true);
+  if(props & 2) throw new Error('암호가 걸린 한글 파일이라 읽을 수 없습니다');
+  const secs = ents.filter(x=>/^BodyText\/Section\d+$/.test(x.path)).sort((a,b)=>Number(a.path.match(/\d+/)[0]) - Number(b.path.match(/\d+/)[0]));
+  if(!secs.length){
+    if(props & 4) throw new Error('배포용 한글 문서라 내용을 읽을 수 없습니다');
+    throw new Error('한글 파일에서 본문을 찾지 못했습니다');
+  }
+  const out = [];
+  for(const x of secs){
+    let data = x.e.content instanceof Uint8Array ? x.e.content : new Uint8Array(x.e.content);
+    if(props & 1) data = await inflateRawBytes(data);
+    out.push(...hwpRecordsText(data));
+  }
+  return out.join('\n');
+}
+// 작성칸 글과 저장된 글이 같은지 (편집기를 거치면 띄어쓰기·탭이 바뀌므로 공백은 무시하고 비교)
+function sameText(a, b){ return String(a||'').replace(/\s+/g,'') === String(b||'').replace(/\s+/g,''); }
+function hwpTidy(t){
+  return String(t||'').replace(/\r/g,'').replace(/[ \t ]+$/gm,'').replace(/\n{3,}/g,'\n\n').replace(/^\s*\n/,'').replace(/\s+$/,'');
+}
+// 한글 파일 내용을 그 달 회의록에 넣고 저장한다 (이미 글이 있으면 바꿀지·이어 붙일지 묻는다)
+async function groupFillFromHwp(k, ym, bytes, fname){
+  const st = k+'-up-status', G = GROUPS[k];
+  let text;
+  try{ text = hwpTidy(await hwpExtractText(bytes)); }
+  catch(e){ grpMsg(st, '📎 '+fname+' 은(는) 올렸지만 글을 읽지 못했습니다: '+(e.message||e), 'bad'); return false; }
+  if(!text){ grpMsg(st, '📎 '+fname+' 에 읽을 글이 없습니다', 'bad'); return false; }
+  // 같은 달을 작성칸에서 쓰다 만 글이 있으면 덮어쓰지 않는다
+  const formYm = (document.getElementById(k+'-ym')||{}).value;
+  const g = grp(k), old = g.meetings[ym];
+  if(formYm === ym){
+    const typed = rteGet(k+'-content').content;
+    if(!sameText(typed, old && old.content)){
+      grpMsg(st, '작성칸에 저장 안 된 글이 있어 한글 파일 내용을 넣지 않았습니다. 먼저 [회의록 저장]을 누른 뒤 파일 옆 [📝 회의록에 넣기]를 눌러 주세요', 'bad');
+      return false;
+    }
+  }
+  const [y,m] = ym.split('-').map(Number);
+  const base = old || { date: fmtDate(G.fn(y,m)), place:'', count:'' };
+  let content = text, html = rteFromText(text);
+  if(old && String(old.content||'').trim()){
+    if(String(old.content).includes(text.slice(0, 300))){ grpMsg(st, '이 파일의 내용은 이미 회의록에 들어 있습니다', 'ok'); return true; }
+    const replace = confirm(G.label+' '+y+'년 '+m+'월 회의록에 이미 글이 있습니다.\n\n[확인] 한글 파일("'+fname+'") 내용으로 바꿔 저장\n[취소] 기존 글 아래에 이어 붙여 저장');
+    if(!replace){
+      const sep = '──────── ' + fname + ' ────────';
+      content = String(old.content).replace(/\s+$/,'') + '\n\n' + sep + '\n' + text;
+      html = (old.html ? rteClean(old.html) : rteFromText(old.content)) + '<br><br>' + rteFromText(sep + '\n' + text);
+    }
+  }
+  g.meetings[ym] = Object.assign({}, base, { content, html, savedAt: new Date().toISOString(), fromFile: fname });
+  persist(); renderGroup(k);
+  if(formYm === ym) loadGroupForm(k);
+  grpMsg(st, '✅ "'+fname+'" 내용을 '+y+'년 '+m+'월 회의록에 넣어 저장했습니다 ('+text.split('\n').length+'줄). 아래 [수정]으로 다듬을 수 있습니다', 'ok');
+  return true;
+}
+async function storedFileBytes(id){
+  const v = (await fbDB.ref(GRP_FILE_PATH+'/'+id).get()).val();
+  if(!v || !v.data) throw new Error('파일을 찾지 못했습니다');
+  const b64 = String(v.data).replace(/^data:[^,]*,/, '');
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for(let i=0; i<bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+async function groupFillFromStored(k, ym, id){
+  const meta = grpFiles(k, ym).find(f=>f.id===id); if(!meta) return;
+  if(!grpReady(k+'-up-status')) return;
+  grpMsg(k+'-up-status', '"'+meta.name+'" 을(를) 읽는 중…', 'info');
+  try{ await groupFillFromHwp(k, ym, await storedFileBytes(id), meta.name); }
+  catch(e){ grpMsg(k+'-up-status', '❌ '+grpErr(e), 'bad'); }
 }
 async function downloadGroupFile(k, ym, id, btn){
   const meta = grpFiles(k, ym).find(f=>f.id===id); if(!meta) return;
@@ -3293,6 +3484,7 @@ function bindGroupEvents(k){
     else if(a==='del') delGroup(k, ym);
     else if(a==='dl') downloadGroupFile(k, ym, id, b);
     else if(a==='rm') removeGroupFile(k, ym, id);
+    else if(a==='hwp') groupFillFromStored(k, ym, id);
   });
   document.getElementById(k+'-file').addEventListener('change', e=>uploadGroupFiles(k, e.target));
   document.getElementById(k+'-photo').addEventListener('change', e=>uploadPhotos(k, e.target));
@@ -3991,7 +4183,7 @@ function startAppVersionWatch(){
 // 아직 '회의록 저장'을 누르지 않은 작성칸 (새로고침하면 사라진다)
 function unsavedForms(){
   const out = [];
-  const same = (id, rec) => { const el = document.getElementById(id); if(!el) return true; const t = rteGet(id).content.trim(); return !t || t === String((rec&&rec.content)||'').trim(); };
+  const same = (id, rec) => { const el = document.getElementById(id); if(!el) return true; const t = rteGet(id).content; return !t.trim() || sameText(t, rec && rec.content); };
   const ym = (document.getElementById('meet-ym')||{}).value;
   if(ym && !same('meet-content', S.meetings[ym])) out.push('전례단 회의록 작성칸');
   GROUP_KEYS.forEach(k=>{ const gy = (document.getElementById(k+'-ym')||{}).value; if(gy && !same(k+'-content', grp(k).meetings[gy])) out.push(GROUPS[k].label+' 회의록 작성칸'); });
