@@ -193,6 +193,32 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   .meet-item{border:none;padding:0 0 10px;border-bottom:1px solid #ccc;border-radius:0}
 }
 .prt-title{display:none}
+/* 전례표 (시간표 작성기 자료로 만든 달력, 이름을 누르면 그 사람 일정 선택) */
+.sched-wrap{overflow-x:auto;margin-top:6px}
+.sched{border-collapse:collapse;width:100%;min-width:640px;table-layout:fixed;font-size:12px}
+.sched th{background:#F3EBDD;padding:5px 2px;font-size:12.5px;text-align:center}
+.sched th.sun,.sched td.sun .dnum{color:#C62828}
+.sched th.sat,.sched td.sat .dnum{color:#1565C0}
+.sched td{border:1px solid var(--line);vertical-align:top;padding:3px 4px;height:64px;background:#fff}
+.sched td.out{background:#f7f4ee}
+.sched td.today{box-shadow:inset 0 0 0 2px var(--gold-l)}
+.sched .dnum{font-weight:700;font-size:12.5px}
+.sched .slot{margin-top:3px;padding-top:3px;border-top:1px dashed #e5dccd;line-height:1.5}
+.sched .dnum + .slot{border-top:none;padding-top:0}
+.sched .stime{font-weight:700;color:var(--wine)}
+.sched .snote{color:#B7791F;font-size:11px}
+.sched .rl{color:var(--muted);font-size:11px}
+.sched-nm{border:none;background:none;padding:0 2px;margin:0;border-radius:4px;font:inherit;color:var(--ink);cursor:pointer;
+  text-decoration:underline dotted #b9ad9b;text-underline-offset:2px}
+.sched-nm:hover{background:#FFF3C4}
+.sched-nm.on{background:#FFD54F;font-weight:700;text-decoration:none}
+.sched-imgs{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.sched-imgs .si{position:relative}
+.sched-imgs img{max-width:min(100%,560px);border:1px solid var(--line);border-radius:6px;cursor:zoom-in;display:block}
+.sched-pick{background:#FFFBEA;border:1px solid #F1DE9B;border-radius:10px;padding:10px 12px;margin:4px 0 8px}
+.sched-pick ul{margin:6px 0 8px 1.2em;columns:2;column-gap:24px;font-size:13.5px}
+@media(max-width:640px){ .sched-pick ul{columns:1} }
+@media print{ .sched-nm{text-decoration:none} .sched-wrap{overflow:visible} .sched{min-width:0} }
 #upd-banner{position:sticky;top:0;z-index:60;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;
   background:#F5C451;color:#3a2a00;padding:9px 16px;font-size:13.5px;line-height:1.5;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .prt-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 10px;font-size:13px}
@@ -295,6 +321,28 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <div class="hint" style="margin:4px 0 8px">선택한 월의 회의록에 붙습니다. 엑셀(xlsx·xls·xlsm)과 csv 파일, 한 파일 7MB까지 올릴 수 있습니다.</div>
       <div id="meet-files"></div>
     </div>
+  </div>
+  <div class="card" id="sched-card">
+    <h2>📅 전례표 (해설·독서 시간표)
+      <span class="month-nav no-print" style="margin-left:auto">
+        <button class="btn btn-sm" onclick="schedMove(-1)">◀</button>
+        <b id="sched-title"></b>
+        <button class="btn btn-sm" onclick="schedMove(1)">▶</button>
+      </span>
+    </h2>
+    <div class="row no-print" style="margin-bottom:8px">
+      <label class="btn btn-sm" style="cursor:pointer">🖼 전례표 이미지 올리기<input type="file" accept="image/*,.bmp" style="display:none" onchange="uploadSchedImage(this)"></label>
+      <button class="btn btn-sm" onclick="renderSched(true)" title="시간표 작성기에서 고친 내용을 다시 불러옵니다">🔄 시간표 다시 불러오기</button>
+      <span class="status" id="sched-status"></span>
+    </div>
+    <div id="sched-imgs"></div>
+    <div class="row no-print" style="margin:10px 0 6px">
+      <label style="font-size:13.5px">이름 고르기 <select id="sched-name" onchange="schedPick(this.value)"><option value="">— 이름 —</option></select></label>
+      <span class="hint" style="margin:0">아래 표에서 이름을 눌러도 됩니다.</span>
+    </div>
+    <div id="sched-pick"></div>
+    <div id="sched-grid"></div>
+    <p class="hint no-print">표는 <b>전례단 시간표 작성기</b>에 저장된 자료로 만듭니다(같은 로그인). 이미지는 그 달 회의록의 사진으로 저장되고, 파일 이름이 <b>2612</b>처럼 연·월이면 그 달(2026년 12월)에 자동으로 들어갑니다.</p>
   </div>
   <div class="card">
     <h2>📚 지난 회의록</h2>
@@ -962,6 +1010,230 @@ function meetDocxBlob(scope, list, title, pageEach){
   ];
   return zipStored(files, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
+/* ════════════════════════ 전례표 (해설·독서 시간표) ════════════════════════
+   표의 내용은 '전례단 시간표 작성기'(khmass-liturgy/liturgy)가 같은 Firebase 의 jeonrye/liturgy 에
+   저장한 자료를 읽어 만든다: { json: JSON 문자열, savedAt }.
+     json.scheduleData["YYYY-MM-DD"] = [{time, note, haesul, dok1, dok2(null=2독서 없음), extraDoks[]}]  ← 작업 중인 시간표
+     json.archive["YYYY-MM"].schedule  = 같은 모양                                                  ← 달마다 '최종 저장'한 것
+   이미지에서 글자를 읽지 않으므로 이름·시간이 틀릴 일이 없다. 이미지는 그 달 회의록 사진으로 따로 보관한다.
+   이름을 고르면 그 사람의 봉사 일정을 일정 달력(S.events, 구글 동기화)에 넣거나 휴대폰 캘린더 파일(.ics)로 준다. */
+const SCHED_PATH = 'jeonrye/liturgy';
+let schedYM = ymNow(), schedSelName = '', schedCache = null, schedList = [], schedSrc = '';
+function schedMove(d){ schedYM = ymAdd(schedYM, d); schedSelName = ''; renderSched(); }
+function schedTime(t){ const m = String(t||'').match(/^(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2,'0')+':'+m[2] : ''; }
+function schedAddMin(t, n){ const [h,m] = t.split(':').map(Number); const x = Math.min(h*60+m+n, 23*60+59); return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
+const SCHED_DOW = ['일','월','화','수','목','금','토'];
+function schedDayTxt(ds){ const [y,m,d] = ds.split('-').map(Number); return m+'/'+d+'('+SCHED_DOW[new Date(y,m-1,d).getDay()]+')'; }
+async function schedLoad(force){
+  if(schedCache && !force) return schedCache;
+  if(!fbDB || !firebase.auth().currentUser) throw new Error('로그인하면 시간표를 불러옵니다.');
+  const v = (await fbDB.ref(SCHED_PATH).get()).val();
+  if(!v || !v.json) throw new Error('시간표 작성기에 저장된 자료가 없습니다.');
+  schedCache = { data: JSON.parse(v.json), savedAt: v.savedAt || '' };
+  return schedCache;
+}
+// 그 달의 날짜별 슬롯: 작업 중 시간표에 이름이 있으면 그것, 없으면 '최종 저장'본
+function schedDays(data, ym){
+  const hasName = s => s && (s.haesul || s.dok1 || s.dok2 || (s.extraDoks||[]).some(Boolean));
+  const sd = data.scheduleData || {};
+  const keys = Object.keys(sd).filter(d=>d.startsWith(ym+'-'));
+  if(keys.some(d=>(sd[d]||[]).some(hasName))){ const o = {}; keys.forEach(d=>o[d] = sd[d] || []); return { src:'작업 중 시간표', days:o }; }
+  const a = (data.archive || {})[ym];
+  if(a && a.schedule) return { src:'최종 저장본', days:a.schedule };
+  return { src:'', days:{} };
+}
+// 날짜·시간·역할·이름 목록으로 펼친다
+function schedFlatten(days){
+  const out = [];
+  Object.keys(days).sort().forEach(ds=>{
+    (days[ds] || []).forEach(s=>{
+      if(!s) return;
+      const time = schedTime(s.time), note = s.note || '';
+      const push = (role, name) => { name = String(name||'').trim(); if(name) out.push({ date:ds, time, note, role, name }); };
+      push('해설', s.haesul);
+      push(s.dok2===null || s.dok2===undefined ? '독서' : '1독서', s.dok1);
+      push('2독서', s.dok2);
+      (s.extraDoks || []).forEach((n,i)=>push((i+3)+'독서', n));
+    });
+  });
+  return out.sort((a,b)=> a.date!==b.date ? (a.date<b.date?-1:1) : (a.time<b.time?-1:a.time>b.time?1:0));
+}
+function schedImgs(ym){ return photoList('liturgy', ym).filter(p=>p.kind==='sched'); }
+async function renderSched(force){
+  const card = document.getElementById('sched-card'); if(!card) return;
+  const [y,m] = schedYM.split('-').map(Number);
+  document.getElementById('sched-title').textContent = y+'년 '+m+'월';
+  // 이미지
+  const imgBox = document.getElementById('sched-imgs'), imgs = schedImgs(schedYM);
+  imgBox.innerHTML = imgs.length ? '<div class="sched-imgs">'+imgs.map(p=>
+      `<span class="si"><img class="ph" data-ok="1" data-pid="${esc(p.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" alt="${esc(p.name)}" title="${esc(p.name)} (누르면 크게)">`
+      +`<button class="ph-x no-print" data-photo-del="${esc(p.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" title="전례표 이미지 삭제">✕</button></span>`).join('')+'</div>'
+    : '<div class="hint no-print" style="margin:0">이 달 전례표 이미지가 아직 없습니다.</div>';
+  imgBox.querySelectorAll('img.ph').forEach(async im=>{ try{ im.src = await photoUrl(im.dataset.pid); }catch(e){ im.alt = '이미지를 불러오지 못했습니다'; } });
+  // 시간표 자료
+  const grid = document.getElementById('sched-grid');
+  if(!schedCache || force) grid.innerHTML = '<div class="hint">시간표를 불러오는 중…</div>';
+  let data;
+  try{ data = (await schedLoad(force)).data; }
+  catch(e){
+    schedList = []; schedFillNames(); document.getElementById('sched-pick').innerHTML = '';
+    grid.innerHTML = '<div class="hint">'+esc(e.code==='PERMISSION_DENIED' ? '시간표 작성기 자료를 읽을 권한이 없습니다.' : (e.message||String(e)))+'</div>';
+    return;
+  }
+  if(schedYM !== y+'-'+String(m).padStart(2,'0')) return;   // 불러오는 사이 달을 바꿨으면 새 달 그리기에 맡긴다
+  const r = schedDays(data, schedYM);
+  schedSrc = r.src; schedList = schedFlatten(r.days);
+  schedFillNames();
+  grid.innerHTML = schedList.length ? schedGridHtml(r.days)
+    : '<div class="hint">시간표 작성기에 '+y+'년 '+m+'월 배정 자료가 없습니다. 시간표 작성기에서 이 달을 만들고 저장하면 여기에 나옵니다.</div>';
+  schedPick(schedSelName, true);
+}
+function schedFillNames(){
+  const sel = document.getElementById('sched-name'); if(!sel) return;
+  const names = [...new Set(schedList.map(a=>a.name))].sort((a,b)=>a.localeCompare(b,'ko'));
+  sel.innerHTML = '<option value="">— 이름 ('+names.length+'명) —</option>' + names.map(n=>`<option value="${esc(n)}">${esc(n)} (${schedList.filter(a=>a.name===n).length})</option>`).join('');
+  sel.value = names.includes(schedSelName) ? schedSelName : '';
+}
+function schedGridHtml(days){
+  const [y,m] = schedYM.split('-').map(Number);
+  const first = new Date(y, m-1, 1), last = new Date(y, m, 0).getDate();
+  const today = fmtDate(new Date());
+  const nm = n => n ? `<button type="button" class="sched-nm" data-nm="${esc(n)}">${esc(n)}</button>` : '';
+  const cell = d => {
+    const ds = y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const dow = new Date(y, m-1, d).getDay();
+    const slots = (days[ds] || []).filter(s=>s && (s.haesul || s.dok1 || s.dok2 || (s.extraDoks||[]).some(Boolean)));
+    const html = slots.map(s=>{
+      const docs = [];
+      if(s.dok1) docs.push((s.dok2===null||s.dok2===undefined ? '' : '1 ')+nm(s.dok1));
+      if(s.dok2) docs.push('2 '+nm(s.dok2));
+      (s.extraDoks||[]).forEach((n,i)=>{ if(n) docs.push((i+3)+' '+nm(n)); });
+      return `<div class="slot"><span class="stime">${esc(schedTime(s.time)||s.time||'')}</span>${s.note?` <span class="snote">${esc(s.note)}</span>`:''}`
+        + (s.haesul ? `<div><span class="rl">해설</span> ${nm(s.haesul)}</div>` : '')
+        + (docs.length ? `<div><span class="rl">독서</span> ${docs.join(' ')}</div>` : '') + '</div>';
+    }).join('');
+    return `<td class="${dow===0?'sun':dow===6?'sat':''}${ds===today?' today':''}"><div class="dnum">${d}</div>${html}</td>`;
+  };
+  let rows = '', row = '';
+  for(let i=0; i<first.getDay(); i++) row += '<td class="out"></td>';
+  for(let d=1; d<=last; d++){
+    row += cell(d);
+    if((first.getDay()+d) % 7 === 0){ rows += '<tr>'+row+'</tr>'; row = ''; }
+  }
+  if(row){ const left = 7 - ((first.getDay()+last) % 7); for(let i=0;i<left;i++) row += '<td class="out"></td>'; rows += '<tr>'+row+'</tr>'; }
+  const head = '<tr>'+SCHED_DOW.map((w,i)=>`<th class="${i===0?'sun':i===6?'sat':''}">${w}</th>`).join('')+'</tr>';
+  const saved = schedCache && schedCache.savedAt ? ' · 작성기 저장 '+new Date(schedCache.savedAt).toLocaleString('ko-KR') : '';
+  return `<div class="hint" style="margin:0 0 4px">${esc(schedSrc)}${esc(saved)}</div><div class="sched-wrap"><table class="sched">${head}${rows}</table></div>`;
+}
+function schedMine(){ return schedList.filter(a=>a.name===schedSelName); }
+function schedPick(name, quiet){
+  schedSelName = name || '';
+  const sel = document.getElementById('sched-name'); if(sel && sel.value!==schedSelName) sel.value = schedSelName;
+  document.querySelectorAll('#sched-grid .sched-nm').forEach(b=>b.classList.toggle('on', !!schedSelName && b.dataset.nm===schedSelName));
+  const box = document.getElementById('sched-pick');
+  const mine = schedMine();
+  if(!schedSelName || !mine.length){ box.innerHTML = ''; return; }
+  const [y,m] = schedYM.split('-').map(Number);
+  box.innerHTML = `<div class="sched-pick">
+      <b>${esc(schedSelName)}</b> 님의 ${y}년 ${m}월 전례 봉사 <b>${mine.length}건</b>
+      <ul>${mine.map(a=>`<li>${esc(schedDayTxt(a.date))} <b>${esc(a.time)}</b> ${esc(a.role)}${a.note?' <span class="snote">'+esc(a.note)+'</span>':''}</li>`).join('')}</ul>
+      <div class="row no-print">
+        <button class="btn btn-sm btn-p" onclick="schedToCalendar()">📅 일정 달력에 넣기</button>
+        <button class="btn btn-sm" onclick="schedToIcs()">📲 휴대폰 캘린더 파일(.ics) 받기</button>
+        <button class="btn btn-sm" onclick="schedPick('')">선택 해제</button>
+        <span class="status" id="sched-pick-status"></span>
+      </div></div>`;
+  if(!quiet) box.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+function schedEvId(a){ return ('sch'+a.date.replace(/-/g,'')+a.time.replace(':','')+'_'+a.role+'_'+a.name).replace(/[.#$\[\]\/\s]/g,'_'); }
+// 일정 달력(S.events)에 넣는다. 같은 일정은 덮어쓰고, 전례표에서 빠진 이 사람의 그 달 일정은 지운다.
+function schedToCalendar(){
+  const mine = schedMine(); if(!mine.length) return;
+  calEnsure();
+  const keep = new Set(); let added = 0, changed = 0, removed = 0;
+  mine.forEach(a=>{
+    const id = schedEvId(a); keep.add(id);
+    const old = S.events[id];
+    const nu = { id, date:a.date, start:a.time, end: a.time ? schedAddMin(a.time, 60) : '', group:'liturgy',
+      title: a.role+' '+a.name, place:'교하성당', memo: '전례표'+(a.note?' '+a.note:''), src:'전례표', person:a.name };
+    if(old && ['date','start','end','title','place','memo','group'].every(k=>(old[k]||'')===(nu[k]||''))) return;
+    S.events[id] = Object.assign({}, old || {}, nu, { updatedAt: Date.now(), dirty: true });
+    old ? changed++ : added++;
+  });
+  Object.values(S.events).forEach(e=>{
+    if(e && e.src==='전례표' && e.person===schedSelName && String(e.date||'').startsWith(schedYM+'-') && !keep.has(e.id)){
+      if(e.gid) S.evDel[e.gid] = true;
+      delete S.events[e.id]; removed++;
+    }
+  });
+  const st = document.getElementById('sched-pick-status');
+  if(!added && !changed && !removed){ if(st){ st.textContent = '이미 모두 들어 있습니다.'; st.style.color = 'var(--ok)'; } return; }
+  persist(); renderCalendar(); calAutoSync();
+  if(st){
+    st.textContent = '✅ 일정 달력에 '+[added?'새로 '+added+'건':'', changed?'바뀐 '+changed+'건':'', removed?'빠진 '+removed+'건 삭제':''].filter(Boolean).join(', ')
+      + (gTokenValid() ? ' — 구글 캘린더에도 반영 중' : '');
+    st.style.color = 'var(--ok)';
+  }
+}
+// 휴대폰 캘린더용 .ics (아이폰은 열면 '모두 추가', 안드로이드는 삼성 캘린더 등에서 열기)
+function schedToIcs(){
+  const mine = schedMine(); if(!mine.length) return;
+  const enc = new TextEncoder();
+  const fold = line => {   // 한 줄 75바이트 제한(RFC 5545): 넘으면 줄바꿈 + 공백으로 잇는다
+    const out = []; let cur = '', bytes = 0;
+    for(const ch of line){ const b = enc.encode(ch).length; if(bytes + b > 74){ out.push(cur); cur = ' '+ch; bytes = 1+b; } else { cur += ch; bytes += b; } }
+    out.push(cur); return out.join('\r\n');
+  };
+  const tx = s => String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+  const dt = (d,t) => d.replace(/-/g,'') + 'T' + (t||'00:00').replace(':','') + '00';
+  const stamp = new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z');
+  const [y,m] = schedYM.split('-').map(Number);
+  const L = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//kyoha-liturgy//meeting//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'X-WR-CALNAME:'+tx('교하성당 전례단 봉사'),'X-WR-TIMEZONE:Asia/Seoul',
+    'BEGIN:VTIMEZONE','TZID:Asia/Seoul','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0900','TZOFFSETTO:+0900','TZNAME:KST','END:STANDARD','END:VTIMEZONE'];
+  mine.forEach(a=>{
+    L.push('BEGIN:VEVENT', 'UID:'+schedEvId(a)+'@khmass-liturgy', 'DTSTAMP:'+stamp,
+      'DTSTART;TZID=Asia/Seoul:'+dt(a.date, a.time), 'DTEND;TZID=Asia/Seoul:'+dt(a.date, a.time ? schedAddMin(a.time, 60) : '01:00'),
+      'SUMMARY:'+tx('전례단 '+a.role+' ('+a.name+')'+(a.note?' '+a.note:'')), 'LOCATION:'+tx('교하성당'),
+      'DESCRIPTION:'+tx(y+'년 '+m+'월 전례단 해설·독서 시간표\n독서자는 미사 시작 15분 전까지 입당하여 독서대에 올라가 읽어 봅니다.'),
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+tx('전례단 '+a.role+' '+a.time),'TRIGGER:-PT1H','END:VALARM',
+      'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  const blob = new Blob([L.map(fold).join('\r\n')+'\r\n'], {type:'text/calendar;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const el = document.createElement('a'); el.href = url; el.download = '전례단_'+schedSelName+'_'+schedYM+'.ics';
+  document.body.appendChild(el); el.click(); el.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  const st = document.getElementById('sched-pick-status');
+  if(st){ st.textContent = '✅ 파일을 받았습니다 — 휴대폰에서 열면 캘린더에 추가됩니다.'; st.style.color = 'var(--ok)'; }
+  return el.download;
+}
+// 파일 이름에서 연·월 찾기: 2612 → 2026-12, 2026-12 / 202612 / 2026년 12월
+function schedYmFromName(name){
+  const b = String(name||'').replace(/\.[^.]+$/, '');
+  let m = b.match(/(20\d{2})\s*[-_.년 ]?\s*(\d{1,2})(?!\d)/);
+  if(m && +m[2]>=1 && +m[2]<=12) return m[1]+'-'+String(+m[2]).padStart(2,'0');
+  m = b.match(/(?:^|\D)(\d{2})(\d{2})(?:\D|$)/);
+  if(m && +m[2]>=1 && +m[2]<=12) return '20'+m[1]+'-'+m[2];
+  return '';
+}
+async function uploadSchedImage(input){
+  const f = input.files && input.files[0]; input.value = '';
+  if(!f) return;
+  const fromName = schedYmFromName(f.name);
+  const ym = fromName || schedYM;
+  if(fromName && fromName !== schedYM){ schedYM = fromName; schedSelName = ''; renderSched(); }
+  const [y,m] = ym.split('-').map(Number);
+  const ok = await uploadPhotos('liturgy', {files:[f], value:''}, { ym, kind:'sched', st:'sched-status', maxSide:2400, q:0.92 });
+  if(ok){ const st = document.getElementById('sched-status'); st.textContent = '✅ '+y+'년 '+m+'월 회의록에 전례표 이미지를 저장했습니다'+(fromName?' (파일 이름으로 달을 찾음)':''); st.style.color = 'var(--ok)'; }
+  renderSched();
+}
+document.getElementById('sched-card') && document.getElementById('sched-card').addEventListener('click', e=>{
+  const b = e.target.closest('.sched-nm'); if(!b) return;
+  schedPick(b.dataset.nm === schedSelName ? '' : b.dataset.nm);
+});
+
 function downloadMeetDocx(scope){
   const bar = document.querySelector(`.prt-bar[data-scope="${scope}"]`); if(!bar) return;
   let a = bar.querySelector('[data-prt=from]').value || '0000-01', b = bar.querySelector('[data-prt=to]').value || '9999-12';
@@ -1008,9 +1280,15 @@ function photoList(scope, ym){
   const v = scope==='liturgy' ? (S.meetings[ym] && S.meetings[ym].photos) : grp(scope).photos[ym];
   return Array.isArray(v) ? v.filter(Boolean) : Object.values(v || {});
 }
+// 회의록 글 없이 사진(전례표 등)만 먼저 붙일 때 쓰는 빈 회의록
+function blankMeetRec(ym){
+  const [y,m] = ym.split('-').map(Number);
+  return { date: fmtDate(fourthTuesday(y,m)), place:'마테오방', count:'', content:'', savedAt: new Date().toISOString() };
+}
 function photoListSet(scope, ym, list){
   if(scope==='liturgy'){
-    if(!S.meetings[ym]) S.meetings[ym] = buildMeetRec(ym);   // 아직 저장 전이면 지금 입력한 글과 함께 기록을 만든다
+    // 아직 저장 전이면 지금 작성칸의 글과 함께 기록을 만든다. 작성칸과 다른 달이면(전례표 올리기 등) 빈 회의록으로.
+    if(!S.meetings[ym]) S.meetings[ym] = (ym === document.getElementById('meet-ym').value) ? buildMeetRec(ym) : blankMeetRec(ym);
     if(list.length) S.meetings[ym].photos = list; else delete S.meetings[ym].photos;
   } else {
     if(list.length) grp(scope).photos[ym] = list; else delete grp(scope).photos[ym];
@@ -1042,7 +1320,7 @@ function renderGroupPhotos(k){
 }
 /* 사진을 올리거나 지운 뒤 그 단체 화면을 다시 그린다 */
 function rerenderPhotoScope(scope){
-  if(scope==='liturgy'){ renderMeetPhotos(); renderMeetings(); }
+  if(scope==='liturgy'){ renderMeetPhotos(); renderMeetings(); renderSched(); }
   else renderGroup(scope);
 }
 async function photoUrl(key){
@@ -1084,12 +1362,14 @@ async function photoResize(file, maxSide, q){
 }
 /* 사진 칸 id: 전례단은 meet-photo-status, 다른 단체는 {키}-photo-status / 회의 월은 meet-ym, {키}-ym */
 function photoStatusId(scope){ return scope==='liturgy' ? 'meet-photo-status' : scope+'-photo-status'; }
-async function uploadPhotos(scope, input){
+// opts (전례표 올리기용): ym 저장할 달, kind 사진 종류('sched'=전례표), st 상태 표시 칸, maxSide·q 변환 크기·화질
+async function uploadPhotos(scope, input, opts){
+  opts = opts || {};
   const files = Array.from(input.files || []);
   input.value = '';
-  if(!files.length) return;
-  const st = photoStatusId(scope);
-  const ym = document.getElementById(scope==='liturgy' ? 'meet-ym' : scope+'-ym').value;
+  if(!files.length) return 0;
+  const st = opts.st || photoStatusId(scope);
+  const ym = opts.ym || document.getElementById(scope==='liturgy' ? 'meet-ym' : scope+'-ym').value;
   if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
   let ok = 0; const fails = [];
@@ -1100,7 +1380,7 @@ async function uploadPhotos(scope, input){
     if(photoList(scope, ym).length >= PHOTO_MAX){ fails.push(f.name+': 한 달에 '+PHOTO_MAX+'장까지입니다'); continue; }
     if(f.size > 30*1048576){ fails.push(f.name+': 30MB를 넘습니다'); continue; }
     try{
-      const full = await photoResize(f, 1600, 0.82);
+      const full = await photoResize(f, opts.maxSide || 1600, opts.q || 0.82);
       const thumb = await photoResize(f, 320, 0.7);
       const dFull = await readAsBase64(full.blob), dThumb = await readAsBase64(thumb.blob);
       if(dFull.length > 9000000) throw new Error('변환 후에도 너무 큽니다');
@@ -1110,7 +1390,9 @@ async function uploadPhotos(scope, input){
       try{ await fbDB.ref(GRP_FILE_PATH+'/'+id+'t').set({name:f.name, type:'image/jpeg', size:thumb.blob.size, data:dThumb}); }
       catch(e){ fbDB.ref(GRP_FILE_PATH+'/'+id).remove().catch(()=>{}); throw e; }
       const list = photoList(scope, ym).slice();
-      list.push({id:id, name:f.name, size:full.blob.size, w:full.w, h:full.h, uploadedAt:new Date().toISOString(), by:firebase.auth().currentUser.email});
+      const item = {id:id, name:f.name, size:full.blob.size, w:full.w, h:full.h, uploadedAt:new Date().toISOString(), by:firebase.auth().currentUser.email};
+      if(opts.kind) item.kind = opts.kind;
+      list.push(item);
       photoListSet(scope, ym, list);
       persist();
       ok++;
@@ -1119,6 +1401,7 @@ async function uploadPhotos(scope, input){
   rerenderPhotoScope(scope);
   if(fails.length) grpMsg(st, (ok?'✅ '+ok+'장 올림 / ':'')+'❌ '+fails.length+'장 실패 — '+fails.join(' | '), 'bad');
   else grpMsg(st, '✅ '+ok+'장 올렸습니다', 'ok');
+  return ok;
 }
 async function removePhoto(scope, ym, id){
   const p = photoList(scope, ym).find(x=>x.id===id); if(!p) return;
@@ -3310,6 +3593,7 @@ function clearLocalData(){
   cloudLoaded = false;
   savedSeq = editSeq;
   try{ localStorage.removeItem(LS_KEY); }catch(e){}
+  schedCache = null; schedList = []; schedSelName = '';   // 시간표 작성기 자료도 화면에서 지운다
   S = { meetings:{}, suggestions:[], finance:{}, members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{} };
   finYM = ymNow();
   renderAll();
@@ -3526,6 +3810,7 @@ function renderAll(){
   renderMeetings(); renderSuggest(); renderFinance(); renderDues(); renderMembers(); renderAttend(); loadMeetingForm();
   GROUP_KEYS.forEach(k=>{ renderGroup(k); loadGroupForm(k); });
   renderCalendar();
+  renderSched();
 }
 
 restore();
