@@ -274,6 +274,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <input id="fb-email" type="email" placeholder="이메일" style="flex:1;min-width:160px" autocomplete="username" onkeydown="if(event.key==='Enter')document.getElementById('fb-pass').focus()">
     <input id="fb-pass" type="password" placeholder="비밀번호" style="flex:1;min-width:130px" autocomplete="current-password" onkeydown="if(event.key==='Enter')fbLogin()">
     <button class="btn btn-sm" onclick="fbLogin()">로그인</button>
+    <button class="btn btn-sm" onclick="fbResetPass()" title="입력한 이메일로 비밀번호 재설정 메일을 보냅니다">비밀번호 찾기</button>
     <span id="gist-status"></span>
   </div>
   <div class="row" id="fb-user-row" style="display:none">
@@ -4220,6 +4221,26 @@ async function fbLogin(){
     const msg = {'auth/invalid-credential':'이메일 또는 비밀번호가 틀립니다',
                  'auth/user-not-found':'등록되지 않은 이메일입니다',
                  'auth/wrong-password':'비밀번호가 틀립니다',
+                 'auth/network-request-failed':'네트워크 오류'}[e.code] || e.message;
+    fbStatus('❌ '+msg, false);
+  }
+}
+async function fbResetPass(){
+  if(!fbReady && !initFirebase()){ return; }
+  const box = document.getElementById('fb-email');
+  const email = box.value.trim();
+  if(!email){ fbStatus('❌ 위 칸에 로그인할 때 쓰는 이메일을 먼저 입력하세요', false); box.focus(); return; }
+  if(!confirm(email+'\n\n이 주소로 비밀번호 재설정 메일을 보낼까요?')) return;
+  fbStatus('메일 보내는 중...');
+  try{
+    firebase.auth().languageCode = 'ko';
+    await firebase.auth().sendPasswordResetEmail(email);
+    // 등록되지 않은 주소여도 Firebase가 오류 없이 끝낼 수 있으므로, 결과는 "등록된 주소라면"으로 안내한다.
+    fbStatus('✅ 등록된 이메일이라면 재설정 메일이 갔습니다. 메일함(스팸함 포함)의 링크에서 새 비밀번호를 정한 뒤 로그인하세요', true);
+  }catch(e){
+    const msg = {'auth/invalid-email':'이메일 주소 형식이 맞지 않습니다',
+                 'auth/user-not-found':'등록되지 않은 이메일입니다',
+                 'auth/too-many-requests':'요청이 너무 많습니다. 잠시 뒤 다시 해 보세요',
                  'auth/network-request-failed':'네트워크 오류'}[e.code] || e.message;
     fbStatus('❌ '+msg, false);
   }
