@@ -395,7 +395,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <button class="btn" onclick="downloadFinanceTemplate()">📄 양식 다운로드</button>
       <span class="status" id="fin-status"></span>
     </div>
-    <p class="hint">양식: <b>날짜 / 구분(수입·지출) / 내용 / 금액</b> 열이 있는 엑셀 파일을 올리면 월별로 자동 정리됩니다. 같은 달 자료를 다시 올리면 해당 월이 새 내용으로 교체됩니다.</p>
+    <p class="hint">양식: <b>날짜 / 구분(수입·지출) / 내용 / 금액</b> 열이 있는 엑셀 파일을 올리면 월별로 자동 정리됩니다. 같은 달 자료를 다시 올리면 해당 월이 새 내용으로 교체됩니다(선지출 기록과 엑셀에 없는 선지출 지급은 남습니다).</p>
   </div>
   <div class="card no-print">
     <h2>📥 엑셀로 저장 (기간 선택)</h2>
@@ -410,7 +410,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <button class="btn btn-p" onclick="exportFinanceExcel()">엑셀 저장</button>
       <span class="status" id="finx-status"></span>
     </div>
-    <p class="hint">고른 기간의 회비 내역을 엑셀 파일 하나로 저장합니다. 시트는 네 개입니다: <b>회비 내역</b>(날짜순, 월별 소계·잔액), <b>월별 요약</b>(이월금·회비·빨랑카·후원금·기타 수입·지출·잔액), <b>지출 항목별</b>(매일미사·생미사·간식·커피·식사·경조사 등 월별), <b>단원별 합계</b>(단원마다 회비·빨랑카·후원금, 탈단 단원 포함).</p>
+    <p class="hint">고른 기간의 회비 내역을 엑셀 파일 하나로 저장합니다. 시트는 다섯 개입니다: <b>회비 내역</b>(날짜순, 월별 소계·잔액), <b>월별 요약</b>(이월금·회비·빨랑카·후원금·기타 수입·지출·잔액), <b>지출 항목별</b>(매일미사·생미사·간식·커피·식사·경조사 등 월별), <b>단원별 합계</b>(단원마다 회비·빨랑카·후원금, 탈단 단원 포함), <b>선지출</b>(미지급·지급 내역).</p>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between">
@@ -432,6 +432,28 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     </table>
     </div>
     <p class="hint">잔액 열은 <b>이월금에서 시작해 위에서부터 한 줄씩 더하고 뺀 누적 잔액</b>입니다(통장과 같은 방식). 표에 보이는 순서대로 계산하므로 날짜를 뒤섞어 입력하면 순서도 그대로 반영됩니다. 다음 달 이월금은 이번 달 마지막 잔액으로 자동 계산됩니다(직접 수정하면 그 값이 우선).</p>
+  </div>
+  <div class="card" id="adv-card">
+    <div class="row" style="justify-content:space-between">
+      <h2>🧾 선지출 <span class="pill" id="adv-sum"></span></h2>
+      <label class="no-print" style="font-size:13px"><input type="checkbox" id="adv-all" onchange="renderAdvances()"> 지급한 것도 보기</label>
+    </div>
+    <div class="row no-print" style="margin-top:10px">
+      <input type="date" id="adv-date" title="먼저 낸 날짜">
+      <input id="adv-who" list="adv-names" placeholder="먼저 낸 사람" style="width:120px">
+      <input id="adv-desc" placeholder="내용 (예: 회합 간식)" style="flex:1;min-width:150px">
+      <input type="number" id="adv-amt" placeholder="금액" min="0" style="width:120px;text-align:right" onkeydown="if(event.key==='Enter')addAdvance()">
+      <button class="btn btn-p" onclick="addAdvance()">＋ 선지출 추가</button>
+      <datalist id="adv-names"></datalist>
+    </div>
+    <div class="tbl-scroll" style="margin-top:12px">
+    <table style="min-width:680px">
+      <thead><tr><th style="width:120px">낸 날짜</th><th style="width:110px">먼저 낸 사람</th><th>내용</th><th style="width:110px" class="r">금액</th><th style="width:150px" class="c">상태</th><th style="width:50px" class="c no-print">삭제</th></tr></thead>
+      <tbody id="adv-body"></tbody>
+      <tfoot id="adv-foot"></tfoot>
+    </table>
+    </div>
+    <p class="hint">단원이 <b>자기 돈으로 먼저 내고 아직 회비에서 돌려받지 못한 돈</b>을 적어 둡니다. 아직 회비가 나간 것이 아니므로 위 잔액에서는 빼지 않고, <b>미지급 선지출</b>로 따로 보여 줍니다. 돌려준 뒤 [지급 처리]를 누르면 회비 내역의 지출과 이어집니다. 엑셀을 다시 올려도 선지출 기록은 지워지지 않고, 엑셀에 같은 지급이 있으면 하나로 맞춥니다.</p>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between">
@@ -577,6 +599,7 @@ let S = {
   evDel: {},         // 구글에서도 지워야 할 일정 id
   gcal: {},          // 구글 캘린더 동기화 설정 { clientId, calId }
   units: {},         // 같은 형식의 다른 단체(9-2구역 등): { 키: {meetings, suggestions, members, leftMembers, attendance, roster, eventDates} }
+  advances: [],      // 선지출(단원이 먼저 낸 돈): [{ id, date, who, desc, amt, paid:'' 또는 지급일 }]
   schedLearn: {},    // 전례표 이름 읽기에서 배운 것: { fix:{'잘못읽은이름>바른이름':횟수}, names:[명부에 없어 직접 쓴 이름] }
   scheds: {}         // 전례표: 시간표 작성기에서 가져온 사본 { "YYYY-MM": {days:{날짜:[슬롯]}, src, toolSavedAt, importedAt} }
 };
@@ -591,7 +614,7 @@ function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }cat
 function persist(){ saveLocal(); scheduleCloudSave(); }
 function restore(){
   try{ const d = localStorage.getItem(LS_KEY); if(d) S = Object.assign(S, JSON.parse(d)); }catch(e){}
-  S.leftMembers = S.leftMembers || []; S.units = S.units || {}; S.schedLearn = S.schedLearn || {};
+  S.leftMembers = S.leftMembers || []; S.units = S.units || {}; S.schedLearn = S.schedLearn || {}; S.advances = S.advances || [];
   groupsEnsure(); calEnsure();
 }
 
@@ -2177,9 +2200,187 @@ function renderFinBalances(){
   });
   renderFinFoot();
 }
-function delFinRow(i){ getFin(finYM).rows.splice(i,1); persist(); renderFinance(); renderDues(); }
+function delFinRow(i){
+  const r = getFin(finYM).rows[i], advs = r ? advOfRow(r) : [];
+  if(advs.length){   // 선지출만 '지급'으로 남고 지출은 사라지는 어긋남을 막는다
+    if(!confirm('이 줄은 선지출을 지급한 내역입니다: '+advs.map(a=>a.who+' · '+a.desc).join(', ')+'\n\n줄을 지우고 선지출을 미지급으로 되돌릴까요?')) return;
+    advs.forEach(a=>{ a.paid = ''; });
+  }
+  getFin(finYM).rows.splice(i,1); persist(); renderFinance(); renderDues();
+}
+
+/* ── 선지출: 단원이 먼저 낸 돈 ──
+   장부(S.finance)와 따로 둔다. 은행 엑셀을 올리면 그 달 장부가 통째로 바뀌므로 거기 섞으면 사라진다.
+   지급한 선지출은 장부의 지출 줄과 advIds:[선지출 id…] 로 잇는다.
+     - advAuto:true  → 지급 처리할 때 이 앱이 만들어 넣은 줄 (지급을 취소하면 줄도 뺀다)
+     - advAuto 없음  → 은행 엑셀에서 온 줄에 이어 붙인 것 (지급을 취소해도 줄은 남는다)
+   엑셀을 올릴 때는 advReconcile 이 앱이 만든 줄과 은행 줄을 맞춰, 사라지거나 두 번 빠지지 않게 한다. */
+let advPayId = null;   // 지급 처리 입력칸이 열려 있는 선지출
+const advAmt = list => list.reduce((a,x)=>a+Number(x.amt||0),0);
+// ym 달 말일 기준으로 아직 돌려주지 않은 선지출
+function advOpenAt(ym){ return (S.advances||[]).filter(a=>String(a.date||'').slice(0,7) <= ym && (!a.paid || String(a.paid).slice(0,7) > ym)); }
+function advById(id){ return (S.advances||[]).find(a=>a.id===id); }
+function advRefresh(){ persist(); renderFinance(); renderDues(); }
+function addAdvance(){
+  const g = id => document.getElementById(id);
+  const date = g('adv-date').value, who = g('adv-who').value.trim(), desc = g('adv-desc').value.trim(), amt = Number(g('adv-amt').value||0);
+  if(!date){ alert('먼저 낸 날짜를 고르세요'); return; }
+  if(!who){ alert('먼저 낸 사람을 입력하세요'); g('adv-who').focus(); return; }
+  if(!desc){ alert('내용을 입력하세요'); g('adv-desc').focus(); return; }
+  if(!(amt > 0)){ alert('금액을 입력하세요'); g('adv-amt').focus(); return; }
+  S.advances = S.advances || [];
+  let id = Date.now(); while(advById(id)) id++;
+  S.advances.push({ id, date, who, desc, amt, paid:'' });
+  g('adv-who').value = ''; g('adv-desc').value = ''; g('adv-amt').value = '';
+  advRefresh();
+}
+function updAdvance(id, k, v){
+  const a = advById(id); if(!a || a.paid) return;
+  if(k==='amt'){ v = Number(v||0); if(!(v > 0)){ alert('금액은 0보다 커야 합니다'); renderAdvances(); return; } }
+  else { v = String(v).trim(); if(!v){ renderAdvances(); return; } }
+  a[k] = v; advRefresh();
+}
+const advFlat = t => String(t==null?'':t).replace(/\s+/g,'');
+const advDays = (p,q) => Math.abs(new Date(p) - new Date(q)) / 864e5;
+const advNamed = (r, who) => !!advFlat(who) && advFlat(r.desc).includes(advFlat(who));
+// 이 선지출을 돌려준 것으로 보이는 장부의 지출: 금액이 같은 것, 또는 그 사람의 미지급을 모두 합친 금액
+function advFindRows(a){
+  const mine = (S.advances||[]).filter(x=>!x.paid && advFlat(x.who)===advFlat(a.who));
+  const out = [];
+  Object.values(S.finance).forEach(f=>((f && f.rows)||[]).forEach(r=>{
+    if(r.type!=='지출' || (r.advIds||[]).length || !r.date || r.date < a.date || advDays(r.date, a.date) > 200) return;
+    const named = advNamed(r, a.who), bundle = mine.filter(x=>x.date <= r.date);
+    if(Number(r.amt)===Number(a.amt)) out.push({ r, ids:[a.id], named });
+    else if(named && bundle.length > 1 && advAmt(bundle)===Number(r.amt)) out.push({ r, ids:bundle.map(x=>x.id), named });
+  }));
+  return out.sort((p,q)=> p.named!==q.named ? (p.named?-1:1) : (p.r.date<q.r.date?-1:1));
+}
+function openAdvPay(id){ advPayId = id; renderAdvances(); }
+function payAdvance(id){
+  const a = advById(id); if(!a || a.paid) return;
+  const how = document.getElementById('adv-pay-how').value;
+  if(how.startsWith('link')){   // 장부에 이미 있는 지출과 잇는다
+    const hit = advFindRows(a)[Number(how.slice(4))]; if(!hit){ renderAdvances(); return; }
+    hit.r.advIds = hit.ids.slice();
+    hit.ids.forEach(i=>{ const x = advById(i); if(x) x.paid = hit.r.date; });
+    advPayId = null; advRefresh(); return;
+  }
+  const date = document.getElementById('adv-pay-date').value;
+  if(!date){ alert('지급한 날짜를 고르세요'); return; }
+  if(date < a.date && !confirm('지급일이 먼저 낸 날짜('+a.date+')보다 앞섭니다. 그대로 할까요?')) return;
+  a.paid = date; advPayId = null;
+  if(how==='new'){
+    const rows = getFin(date.slice(0,7)).rows;
+    let i = rows.length; while(i > 0 && String(rows[i-1].date||'') > date) i--;
+    rows.splice(i, 0, { date, type:'지출', desc: a.desc+' (선지출 지급: '+a.who+')', amt: Number(a.amt), advIds:[a.id], advAuto:true });
+  }
+  advRefresh();
+}
+function advBookRow(id){
+  for(const ym of Object.keys(S.finance)){ const rows = (S.finance[ym]||{}).rows || []; const i = rows.findIndex(r=>(r.advIds||[]).includes(id)); if(i >= 0) return { rows, i, r:rows[i] }; }
+  return null;
+}
+function advUnlink(r, id){ r.advIds = (r.advIds||[]).filter(x=>x!==id); if(!r.advIds.length){ delete r.advIds; delete r.advAuto; } }
+function unpayAdvance(id){
+  const a = advById(id); if(!a) return;
+  const b = advBookRow(id), auto = b && b.r.advAuto;
+  if(!confirm(a.who+' · '+a.desc+' '+comma(a.amt)+'원\n지급을 취소하고 미지급으로 되돌릴까요?'+(auto ? '\n(지급 처리하면서 회비 내역에 넣은 지출도 함께 빠집니다)' : b ? '\n(엑셀에서 온 회비 내역의 지출은 그대로 남습니다)' : ''))) return;
+  a.paid = '';
+  if(auto) b.rows.splice(b.i, 1); else if(b) advUnlink(b.r, id);
+  advRefresh();
+}
+function delAdvance(id){
+  const a = advById(id); if(!a) return;
+  const b = advBookRow(id);
+  if(!confirm(a.date+' '+a.who+' · '+a.desc+' '+comma(a.amt)+'원\n이 선지출 기록을 지울까요?'+(b ? '\n(회비 내역의 지출은 그대로 남습니다)' : ''))) return;
+  if(b) advUnlink(b.r, id);
+  S.advances = S.advances.filter(x=>x.id!==id);
+  if(advPayId===id) advPayId = null;
+  advRefresh();
+}
+// 장부 줄이 어떤 선지출을 지급한 것인지 (화면·엑셀 표시, 지출 항목 분류에 쓴다. 은행 내용은 이름뿐인 때가 많다)
+function advOfRow(r){ return (r.advIds||[]).map(advById).filter(Boolean); }
+function finExpDesc(r){ return [r.desc].concat(r.advAuto ? [] : advOfRow(r).map(a=>a.desc)).join(' '); }
+/* 엑셀을 올려 byYM 의 달들이 새 줄로 바뀌기 직전에 부른다.
+   ① 은행 줄에 이어 둔 선지출은 새 파일의 같은 줄(날짜·금액)로 옮긴다.
+   ② 앱이 넣은 지급 줄은 새 파일에서 같은 지급을 찾아 그 줄로 바꾼다(두 번 빠지지 않게).
+      이름까지 맞으면 저절로, 금액만 같으면 물어본다. 한 사람 몫을 묶어 보낸 것도 합계로 찾는다.
+   ③ 새 파일에 없는 지급 줄은 지우지 않고 그대로 남긴다(현금 지급, 아직 은행 내역에 없는 지급). */
+function advReconcile(byYM){
+  const fresh = Object.keys(byYM).flatMap(ym=>byYM[ym]).filter(r=>r.type==='지출');
+  const free = r => !(r.advIds||[]).length;
+  let linked = 0, kept = 0, lost = 0;
+  Object.keys(byYM).forEach(ym=>((S.finance[ym]||{}).rows||[]).filter(o=>(o.advIds||[]).length && !o.advAuto).forEach(o=>{
+    const c = fresh.filter(r=>free(r) && r.date===o.date && Number(r.amt)===Number(o.amt));
+    const hit = c.find(r=>r.desc===o.desc) || c[0];
+    if(hit) hit.advIds = o.advIds.slice(); else lost++;
+  }));
+  let autos = Object.keys(S.finance).flatMap(ym=>((S.finance[ym]||{}).rows||[]).filter(o=>o.advAuto && advOfRow(o).length).map(o=>({ ym, o, a:advOfRow(o)[0] })));
+  const near = (r, t) => r.date >= t.a.date && advDays(r.date, t.o.date) <= 10;
+  const join = (r, ts) => {
+    r.advIds = ts.map(t=>t.a.id);
+    ts.forEach(t=>{ t.a.paid = r.date; if(!byYM[t.ym]) S.finance[t.ym].rows = S.finance[t.ym].rows.filter(x=>x!==t.o); });
+    autos = autos.filter(t=>!ts.includes(t)); linked += ts.length;
+  };
+  const same = t => fresh.filter(r=>free(r) && Number(r.amt)===Number(t.o.amt) && near(r, t)).sort((p,q)=>advDays(p.date,t.o.date)-advDays(q.date,t.o.date));
+  autos.slice().forEach(t=>{ const r = same(t).find(r=>advNamed(r, t.a.who)); if(r) join(r, [t]); });
+  fresh.filter(free).forEach(r=>{   // 묶어 보낸 것
+    const ts = autos.filter(t=>advNamed(r, t.a.who) && near(r, t)).slice(0, 10);
+    for(let m=1; m < (1<<ts.length); m++){
+      const pick = ts.filter((_,i)=>m>>i & 1);
+      if(pick.length > 1 && pick.reduce((x,t)=>x+Number(t.o.amt||0),0)===Number(r.amt)){ join(r, pick); break; }
+    }
+  });
+  autos.slice().forEach(t=>{
+    const r = same(t)[0]; if(!r) return;
+    if(confirm('올린 엑셀에 선지출 지급과 금액이 같은 지출이 있습니다.\n\n선지출 지급: '+t.o.date+' '+t.a.who+' · '+t.a.desc+' '+comma(t.o.amt)+'원\n엑셀의 지출: '+r.date+' '+(r.desc||'(내용 없음)')+' '+comma(r.amt)+'원\n\n같은 지출이면 [확인] (하나만 남깁니다)\n다른 지출이면 [취소] (둘 다 남깁니다)')) join(r, [t]);
+  });
+  autos.forEach(t=>{ if(byYM[t.ym]){ byYM[t.ym].push(t.o); kept++; } });
+  return { linked, kept, lost };
+}
+function renderAdvances(){
+  const tb = document.getElementById('adv-body'); if(!tb) return;
+  const byDate = (p,q)=> p.date<q.date?-1 : p.date>q.date?1 : p.id-q.id;
+  const open = (S.advances||[]).filter(a=>!a.paid).sort(byDate), paid = (S.advances||[]).filter(a=>a.paid).sort((p,q)=>-byDate(p,q));
+  const showPaid = document.getElementById('adv-all').checked;
+  const dt = document.getElementById('adv-date'); if(!dt.value) dt.value = fmtDate(new Date());
+  document.getElementById('adv-names').innerHTML = duesNameSets().active.slice().sort((a,b)=>a.localeCompare(b,'ko')).map(n=>`<option value="${esc(n)}">`).join('');
+  document.getElementById('adv-sum').textContent = open.length ? '미지급 '+open.length+'건 · '+comma(advAmt(open))+'원' : '미지급 없음';
+  const openRow = a => {
+    let h = `<tr>
+      <td><input type="date" value="${esc(a.date)}" onchange="updAdvance(${a.id},'date',this.value)"></td>
+      <td><input value="${esc(a.who)}" list="adv-names" onchange="updAdvance(${a.id},'who',this.value)"></td>
+      <td><input value="${esc(a.desc)}" onchange="updAdvance(${a.id},'desc',this.value)"></td>
+      <td class="r"><input type="number" value="${Number(a.amt)||0}" style="text-align:right" onchange="updAdvance(${a.id},'amt',this.value)"></td>
+      <td class="c"><b style="color:var(--bad)">미지급</b> <button class="btn btn-sm no-print" onclick="openAdvPay(${a.id})">지급 처리</button>${advFindRows(a).some(x=>x.named) && advPayId!==a.id ? '<div class="no-print" style="font-size:11.5px;color:var(--blue)">💡 회비 내역에 지급한 기록이 있는 것 같습니다</div>' : ''}</td>
+      <td class="c no-print"><button class="btn btn-sm btn-danger" onclick="delAdvance(${a.id})">✕</button></td></tr>`;
+    if(advPayId===a.id){
+      const hits = advFindRows(a);
+      h += `<tr class="no-print"><td colspan="6" style="background:#FBF6EC"><div class="row">
+        <select id="adv-pay-how" style="flex:1;min-width:240px;max-width:460px" onchange="document.getElementById('adv-pay-when').style.display = this.value.startsWith('link') ? 'none' : ''">
+          ${hits.map((x,i)=>`<option value="link${i}">회비 내역의 ${esc(x.r.date.slice(5))} ${esc(x.r.desc||'지출')} ${comma(x.r.amt)}원과 연결${x.ids.length>1?` (미지급 ${x.ids.length}건 묶음)`:''}</option>`).join('')}
+          <option value="new">회비 내역에 새 지출로 넣기</option>
+          <option value="mark">회비 내역에 넣지 않고 지급 표시만</option>
+        </select>
+        <label id="adv-pay-when" style="font-size:13px${hits.length?';display:none':''}">지급한 날 <input type="date" id="adv-pay-date" value="${fmtDate(new Date())}"></label>
+        <button class="btn btn-sm btn-p" onclick="payAdvance(${a.id})">지급 완료</button>
+        <button class="btn btn-sm" onclick="openAdvPay(null)">취소</button></div>
+        <div class="hint" style="margin:6px 0 0">${hits.length ? '회비 내역에 이 지급으로 보이는 지출이 이미 있습니다. 맞으면 연결하고, 아니면 다른 것을 고르세요.' : '계좌에서 보냈다면 [새 지출로 넣기]를 고르세요. 나중에 은행 엑셀을 올리면 은행 내역과 맞춰 하나만 남깁니다.'}</div></td></tr>`;
+    }
+    return h;
+  };
+  const paidRow = a => `<tr style="color:var(--muted)"><td>${esc(a.date)}</td><td>${esc(a.who)}</td><td>${esc(a.desc)}</td><td class="r">${comma(a.amt)}</td>
+      <td class="c" style="font-size:12.5px">${esc(a.paid)} 지급 <button class="btn btn-sm no-print" onclick="unpayAdvance(${a.id})">취소</button></td>
+      <td class="c no-print"><button class="btn btn-sm btn-danger" onclick="delAdvance(${a.id})">✕</button></td></tr>`;
+  tb.innerHTML = open.map(openRow).join('') + (showPaid ? paid.map(paidRow).join('') : '')
+    || `<tr><td colspan="6" class="empty">지급하지 않은 선지출이 없습니다.</td></tr>`;
+  const per = {}; open.forEach(a=>per[a.who] = (per[a.who]||0) + Number(a.amt||0));
+  document.getElementById('adv-foot').innerHTML = open.length ? `<tr class="total-row"><td colspan="3" class="r">미지급 합계</td><td class="r money-out">${comma(advAmt(open))}</td>
+    <td colspan="2" style="font-size:12.5px;font-weight:400">${esc(Object.keys(per).map(n=>n+' '+comma(per[n])).join(', '))}</td></tr>` : '';
+}
 
 function renderFinance(){
+  renderAdvances();
   const [y,m] = finYM.split('-').map(Number);
   document.getElementById('fin-title').textContent = y+'년 '+m+'월';
   const f = S.finance[finYM] || { carry:null, rows:[] };
@@ -2194,7 +2395,7 @@ function renderFinance(){
         <td><input type="date" value="${esc(r.date)}" onchange="updFin(${i},'date',this.value)"></td>
         <td class="c"><select onchange="updFin(${i},'type',this.value)" style="border:none;background:transparent">
           <option ${r.type==='수입'?'selected':''}>수입</option><option ${r.type==='지출'?'selected':''}>지출</option></select></td>
-        <td><input value="${esc(r.desc)}" onchange="updFin(${i},'desc',this.value)"></td>
+        <td><input value="${esc(r.desc)}" onchange="updFin(${i},'desc',this.value)">${!r.advAuto && advOfRow(r).length ? `<div style="font-size:11.5px;color:var(--muted)">🧾 선지출 지급: ${esc(advOfRow(r).map(a=>a.who+' · '+a.desc).join(', '))}</div>` : ''}</td>
         <td class="r"><input type="number" value="${r.amt}" style="text-align:right" onchange="updFin(${i},'amt',this.value)"></td>
         <td class="r fin-bal${bals[i]<0?' neg':''}">${comma(bals[i])}</td>
         <td class="c no-print"><button class="btn btn-sm btn-danger" onclick="delFinRow(${i})">✕</button></td>
@@ -2219,7 +2420,14 @@ function renderFinFoot(){
     <tr class="total-row"><td colspan="3" class="r">이월금</td><td class="r">${comma(carry)}</td><td class="fin-bal"></td><td class="no-print"></td></tr>
     <tr class="total-row"><td colspan="3" class="r">수입 합계</td><td class="r money-in">＋${comma(inc)}</td><td class="fin-bal"></td><td class="no-print"></td></tr>${subs}
     <tr class="total-row"><td colspan="3" class="r">지출 합계</td><td class="r money-out">−${comma(out)}</td><td class="fin-bal"></td><td class="no-print"></td></tr>
-    <tr class="total-row"><td colspan="4" class="r" style="color:var(--wine)">잔액</td><td class="r fin-bal" style="color:${bal<0?'var(--bad)':'var(--wine)'};font-weight:700">${comma(bal)}</td><td class="no-print"></td></tr>`;
+    <tr class="total-row"><td colspan="4" class="r" style="color:var(--wine)">잔액</td><td class="r fin-bal" style="color:${bal<0?'var(--bad)':'var(--wine)'};font-weight:700">${comma(bal)}</td><td class="no-print"></td></tr>${advFootHtml(bal)}`;
+}
+// 잔액 아래에 '이 달 말까지 돌려주지 않은 선지출'과 그것을 뺀 돈을 보여 준다
+function advFootHtml(bal){
+  const open = advOpenAt(finYM); if(!open.length) return '';
+  const v = advAmt(open), left = bal - v;
+  return `<tr class="total-row fin-sub"><td colspan="4" class="r" style="font-weight:400;font-size:13px">└ 미지급 선지출 ${open.length}건</td><td class="r fin-bal money-out" style="font-size:13px">−${comma(v)}</td><td class="no-print"></td></tr>
+    <tr class="total-row fin-sub"><td colspan="4" class="r" style="font-weight:400;font-size:13px">└ 선지출을 지급하면 남는 돈</td><td class="r fin-bal" style="font-size:13px${left<0?';color:var(--bad)':''}">${comma(left)}</td><td class="no-print"></td></tr>`;
 }
 
 /* 엑셀 업로드/양식 */
@@ -2306,12 +2514,19 @@ function importFinanceExcel(input){
       }
       if(!n) throw new Error('가져올 데이터 행이 없습니다');
       const months = Object.keys(byYM).sort();
+      const adv = advReconcile(byYM);   // 선지출 지급 줄이 사라지거나 두 번 빠지지 않게 맞춘다
       months.forEach(ym => { getFin(ym).rows = byYM[ym].sort((a,b)=>a.date<b.date?-1:1); });
       if(firstCarry!==null) getFin(months[0]).carry = firstCarry;
       finYM = months[months.length-1];
       persist(); renderFinance(); renderDues();
       st.textContent = `✅ ${n}건 가져옴 (${months[0]} ~ ${months[months.length-1]}${firstCarry!==null?`, 시작 이월금 ${comma(firstCarry)}원`:''})`;
       st.style.color='var(--ok)';
+      const seen = S.advances.filter(a=>!a.paid && advFindRows(a).some(x=>x.named)).length, note = [];
+      if(adv.linked) note.push('선지출 지급 '+adv.linked+'건은 엑셀의 지출과 연결했습니다(두 번 빠지지 않음)');
+      if(adv.kept) note.push('엑셀에 없는 선지출 지급 '+adv.kept+'건은 지우지 않고 남겼습니다');
+      if(adv.lost) note.push('⚠ 선지출과 연결됐던 지출 '+adv.lost+'건이 새 엑셀에 없습니다');
+      if(seen) note.push('💡 미지급 선지출 '+seen+'건이 엑셀에서 지급된 것 같습니다. 아래 선지출에서 [지급 처리]로 연결하세요');
+      if(note.length) st.textContent += ' · '+note.join(' · ');
     }catch(err){
       st.textContent = '❌ '+err.message; st.style.color='var(--bad)';
     }
@@ -2370,7 +2585,7 @@ function exportFinanceExcel(){
 
   // ① 회비 내역 + ② 월별 요약
   const detail = [['날짜','구분','분류','내용','수입','지출','잔액']];
-  const sumRows = [['월','이월금','회비','빨랑카·후원금','기타 수입','수입 합계','지출 합계','잔액']];
+  const sumRows = [['월','이월금','회비','빨랑카·후원금','기타 수입','수입 합계','지출 합계','잔액','미지급 선지출(월말)']];
   const EXP_KEYS = EXP_CATS.map(c=>c[0]).concat(EXP_ETC[0]);
   const expRows = [['월', ...EXP_CATS.map(c=>c[1]), EXP_ETC[1], '지출 합계']];
   const tot = { dues:0, gift:0, etc:0, inc:0, out:0 };
@@ -2388,7 +2603,7 @@ function exportFinanceExcel(){
       let kind = '';
       if(r.type==='지출'){
         bal -= amt; part.out += amt;
-        const [ck, cl] = expCat(r.desc); kind = cl;
+        const [ck, cl] = expCat(finExpDesc(r)); kind = cl;
         part['x_'+ck] = (part['x_'+ck]||0) + amt;
       }
       else {
@@ -2401,11 +2616,11 @@ function exportFinanceExcel(){
           }
         }
       }
-      detail.push([r.date||'', r.type||'', kind, r.desc||'', r.type==='지출' ? '' : amt, r.type==='지출' ? amt : '', bal]);
+      detail.push([r.date||'', r.type||'', kind, (r.desc||'') + (!r.advAuto && advOfRow(r).length ? ' (선지출 지급: '+advOfRow(r).map(a=>a.who+' '+a.desc).join(', ')+')' : ''), r.type==='지출' ? '' : amt, r.type==='지출' ? amt : '', bal]);
       nRows++;
     });
     if(rows.length) detail.push(['', '', '', `${label(ym)} 소계`, part.inc, part.out, bal]);
-    sumRows.push([label(ym), carry, part.dues, part.gift, part.etc, part.inc, part.out, bal]);
+    sumRows.push([label(ym), carry, part.dues, part.gift, part.etc, part.inc, part.out, bal, advAmt(advOpenAt(ym))]);
     expRows.push([label(ym), ...EXP_KEYS.map(k=>part['x_'+k]||0), part.out]);
     Object.keys(part).forEach(k=>tot[k] = (tot[k]||0) + part[k]);
     lastBal = bal;
@@ -2415,7 +2630,9 @@ function exportFinanceExcel(){
   detail.push(['', '', '', '기간 수입 합계', tot.inc, '', '']);
   detail.push(['', '', '', '기간 지출 합계', '', tot.out, '']);
   detail.push(['', '', '', '기간 말 잔액', '', '', lastBal]);
-  sumRows.push(['합계', carryOf(from), tot.dues, tot.gift, tot.etc, tot.inc, tot.out, lastBal]);
+  const advEnd = advAmt(advOpenAt(to));
+  if(advEnd){ detail.push(['', '', '', '미지급 선지출', '', '', -advEnd]); detail.push(['', '', '', '선지출을 지급하면 남는 돈', '', '', lastBal - advEnd]); }
+  sumRows.push(['합계', carryOf(from), tot.dues, tot.gift, tot.etc, tot.inc, tot.out, lastBal, advEnd]);
   expRows.push(['합계', ...EXP_KEYS.map(k=>tot['x_'+k]||0), tot.out]);
 
   // ③ 단원별 합계 (지금 단원 → 탈단 단원 순, 입금이 있는 사람만)
@@ -2431,6 +2648,13 @@ function exportFinanceExcel(){
   if(loose.giftN) per.push([`이름 없는 후원 (${loose.giftN}건)`, '', 0, loose.gift, loose.gift]);
   per.push(['합계', '', pd + loose.dues, pg + loose.gift, pd + pg + loose.dues + loose.gift]);
 
+  // ④ 선지출: 기간 안에 냈거나 지급했거나, 기간 말까지 못 돌려준 것
+  const advS = [['먼저 낸 날짜','먼저 낸 사람','내용','금액','상태','지급일']];
+  const advL = (S.advances||[]).filter(a=>a.date.slice(0,7) <= to && (!a.paid || a.paid.slice(0,7) >= from)).sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:p.id-q.id);
+  const openEnd = new Set(advOpenAt(to).map(a=>a.id));
+  advL.forEach(a=>advS.push([a.date, a.who, a.desc, Number(a.amt||0), openEnd.has(a.id) ? '미지급' : '지급', openEnd.has(a.id) ? '' : a.paid]));
+  advS.push(['', '', '미지급 합계', advEnd, '', '']);
+
   const sheet = (aoa, cols, moneyFrom) => {
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = cols.map(w=>({wch:w}));
@@ -2443,9 +2667,10 @@ function exportFinanceExcel(){
   };
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, sheet(detail, [12,7,13,36,12,12,13], 4), '회비 내역');
-  XLSX.utils.book_append_sheet(wb, sheet(sumRows, [12,12,12,14,11,12,12,13], 1), '월별 요약');
+  XLSX.utils.book_append_sheet(wb, sheet(sumRows, [12,12,12,14,11,12,12,13,18], 1), '월별 요약');
   XLSX.utils.book_append_sheet(wb, sheet(expRows, [12, ...EXP_KEYS.map(()=>13), 12], 1), '지출 항목별');
   XLSX.utils.book_append_sheet(wb, sheet(per, [24,10,12,14,12], 2), '단원별 합계');
+  XLSX.utils.book_append_sheet(wb, sheet(advS, [13,13,36,12,9,12], 3), '선지출');
   const fname = from===to ? `전례단_회비_${from}.xlsx` : `전례단_회비_${from}_${to}.xlsx`;
   XLSX.writeFile(wb, fname);
   st.textContent = `✅ ${fname} 저장 (${months.length}개월, ${nRows}건)`; st.style.color = 'var(--ok)';
@@ -2519,7 +2744,7 @@ function renderDuesCats(classify){
     ((S.finance[Y+'-'+String(m).padStart(2,'0')]||{}).rows||[]).forEach(r=>{
       if(!(Number(r.amt)>0)) return;
       any = true;
-      if(r.type==='지출'){ put('x_'+expCat(r.desc)[0], m, r); put('x_total', m, r); }
+      if(r.type==='지출'){ put('x_'+expCat(finExpDesc(r))[0], m, r); put('x_total', m, r); }
       else { put('i_'+classify(r).kind, m, r); put('i_total', m, r); }
     });
   }
@@ -2545,6 +2770,12 @@ function renderDuesCats(classify){
     bal += `<td class="r" style="color:var(--wine)">${S.finance[ym] ? comma(balanceOf(ym)) : ''}</td>`;
   }
   bal += '<td></td></tr>';
+  let adv = '';
+  for(let m=1; m<=12; m++){
+    const ym = Y+'-'+String(m).padStart(2,'0'), open = S.finance[ym] ? advOpenAt(ym) : [];
+    adv += `<td class="r"${open.length?` title="${esc(open.map(a=>`${a.date} ${a.who} ${a.desc} ${comma(a.amt)}원`).join('\n'))}"`:''}>${open.length?comma(advAmt(open)):''}</td>`;
+  }
+  if(/title=/.test(adv)) bal += `<tr><td class="att-name">미지급 선지출</td>${adv}<td></td></tr>`;
   box.innerHTML = `<h3 style="font-size:15px;color:var(--wine);margin:18px 0 6px">📋 ${duesY}년 수입·지출 항목별 정리</h3>
     <div style="overflow-x:auto"><table class="dues-cats">${head}
       ${sec('수입')}
@@ -4225,7 +4456,7 @@ let cloudBaseData = null;
      - 같은 항목을 양쪽이 다르게 고쳤으면 이 기기 내용이 이긴다
    배열은 id(건의·파일·사진) / name(단원) / 글자(출석부 명단)로 짝을 맞추고,
    짝을 맞출 수 없는 배열(회비 내역 줄)은 통째로 비교한다. */
-const SYNC_KEYS = ['meetings','suggestions','finance','members','leftMembers','attendance','roster','eventDates','groups','events','evDel','gcal','scheds','schedLearn','units'];
+const SYNC_KEYS = ['meetings','suggestions','finance','advances','members','leftMembers','attendance','roster','eventDates','groups','events','evDel','gcal','scheds','schedLearn','units'];
 function syncSnapshot(src){
   const o = {};
   SYNC_KEYS.forEach(k=>{ if(src && src[k]!==undefined) o[k] = src[k]; });
@@ -4300,7 +4531,7 @@ function mergeWithRemote(remote){
     if(mCanon(lg.files)!==mCanon(mg.files) || mCanon(lg.photos)!==mCanon(mg.photos)) kept.push(label+' 자료·사진');
   });
   const LABEL = { suggestions:'건의사항', finance:'회비 내역', members:'단원 명부', leftMembers:'탈단 단원', attendance:'출석부',
-    roster:'출석부 명단', eventDates:'부활·성탄 날짜', units:'9-2구역 자료', schedLearn:'전례표 이름 읽기 기록', events:'일정 달력', evDel:'일정 삭제 기록', gcal:'구글 캘린더 설정' };
+    roster:'출석부 명단', eventDates:'부활·성탄 날짜', units:'9-2구역 자료', schedLearn:'전례표 이름 읽기 기록', advances:'선지출', events:'일정 달력', evDel:'일정 삭제 기록', gcal:'구글 캘린더 설정' };
   Object.keys(LABEL).forEach(k=>{ if(mCanon(local[k])!==mCanon(merged[k])) kept.push(LABEL[k]); });
   return { merged, kept };
 }
@@ -4396,7 +4627,7 @@ function clearLocalData(){
   savedSeq = editSeq;
   try{ localStorage.removeItem(LS_KEY); }catch(e){}
   schedCache = null; schedList = []; schedSelName = '';   // 시간표 작성기 자료도 화면에서 지운다
-  S = { meetings:{}, suggestions:[], finance:{}, members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{}, scheds:{}, schedLearn:{}, units:{} };
+  S = { meetings:{}, suggestions:[], finance:{}, advances:[], members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{}, scheds:{}, schedLearn:{}, units:{} };
   finYM = ymNow();
   renderAll();
 }
@@ -4485,7 +4716,7 @@ async function conflictOverwrite(){
   SYNC_KEYS.forEach(k=>{ S[k] = merged[k]; });
   S.suggestions = S.suggestions||[]; S.members = S.members||[]; S.roster = S.roster||[]; S.leftMembers = S.leftMembers||[];
   S.meetings = S.meetings||{}; S.finance = S.finance||{}; S.attendance = S.attendance||{}; S.eventDates = S.eventDates||{};
-  S.groups = S.groups||{}; S.events = S.events||{}; S.evDel = S.evDel||{}; S.gcal = S.gcal||{}; S.scheds = S.scheds||{}; S.schedLearn = S.schedLearn||{}; S.units = S.units||{};
+  S.groups = S.groups||{}; S.events = S.events||{}; S.evDel = S.evDel||{}; S.gcal = S.gcal||{}; S.scheds = S.scheds||{}; S.schedLearn = S.schedLearn||{}; S.units = S.units||{}; S.advances = S.advances||[];
   groupsEnsure(); calEnsure();
   Object.values(S.finance).forEach(f=>{ f.rows = f.rows||[]; });
   saveLocal();
@@ -4530,6 +4761,7 @@ async function cloudLoad(){
       S.leftMembers = loaded.leftMembers || [];   // 다른 기기에서 다 지웠으면(빈 배열은 저장 안 됨) 비워야 맞다
       S.scheds = loaded.scheds || {};
       S.schedLearn = loaded.schedLearn || {};
+      S.advances = Object.values(loaded.advances || {}).filter(Boolean);
       S.units = loaded.units || {};
       S.meetings = S.meetings||{}; S.finance = S.finance||{}; S.attendance = S.attendance||{};
       S.eventDates = S.eventDates||{};
