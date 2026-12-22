@@ -389,7 +389,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 <!-- ═══════ 회비관리 ═══════ -->
 <section class="tab" id="tab-finance">
   <div class="card no-print">
-    <h2>📤 엑셀 업로드</h2>
+    <h2 id="fin-up-title">📤 엑셀 업로드</h2>
     <div class="row">
       <input type="file" id="fin-file" accept=".xlsx,.xls" onchange="importFinanceExcel(this)" style="max-width:100%">
       <button class="btn" onclick="downloadFinanceTemplate()">📄 양식 다운로드</button>
@@ -457,7 +457,8 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <h2>💰 월회비 납부 현황 <span class="pill">월 5,000원</span></h2>
+      <h2><span id="dues-title">💰 월회비 납부 현황</span> <span class="pill" id="dues-fixed">월 5,000원</span>
+        <label id="dues-set" style="display:none;font-size:13px;font-weight:400">월회비 <input type="number" id="dues-amt" min="100" step="1000" style="width:90px;text-align:right" onchange="setDuesAmt(this.value)"> 원</label></h2>
       <div class="month-nav no-print">
         <button class="btn btn-sm" onclick="duesYear(-1)">◀</button>
         <b id="dues-year"></b>
@@ -468,7 +469,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <table id="dues-table"></table>
     </div>
     <div id="dues-cats"></div>
-    <p class="hint">입금 내역의 <b>내용에 단원 이름이 포함된 5,000원 단위 입금</b>(건당 60,000원 이하)을 회비로 자동 집계합니다. 내용에 <b>빨랑카·후원·찬조·기부·헌금</b> 등이 들어 있거나, 단원 이름이 있지만 5,000원 단위가 아닌 입금은 <b>빨랑카·후원금</b> 칸에 따로 모읍니다. 탈단 단원의 지난 입금도 그 이름으로 집계됩니다. 잘못 집계된 건은 회비 내역에서 내용을 수정하면 반영됩니다.</p>
+    <p class="hint">입금 내역의 <b>내용에 단원 이름이 포함된 <span class="dues-unit">5,000원</span> 단위 입금</b>(건당 <span class="dues-max">60,000원</span> 이하)을 회비로 자동 집계합니다. 내용에 <b>빨랑카·후원·찬조·기부·헌금</b> 등이 들어 있거나, 단원 이름이 있지만 <span class="dues-unit">5,000원</span> 단위가 아닌 입금은 <b>빨랑카·후원금</b> 칸에 따로 모읍니다. 탈단 단원의 지난 입금도 그 이름으로 집계됩니다. 잘못 집계된 건은 회비 내역에서 내용을 수정하면 반영됩니다.</p>
   </div>
 </section>
 
@@ -531,18 +532,18 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 <!-- ═══════ 출석부 ═══════ -->
 <section class="tab" id="tab-attend">
   <div class="card no-print">
-    <h2>🔄 명단 가져오기 / 단원 추가</h2>
+    <h2 id="att-add-title">🔄 명단 가져오기 / 단원 추가</h2>
     <div class="row">
       <button class="btn" onclick="fetchRoster()">깃허브 봉사자 명단 가져오기</button>
       <input type="text" id="att-newname" placeholder="새 단원 이름">
       <button class="btn btn-p" onclick="addRosterName()">추가</button>
       <span class="status" id="att-status"></span>
     </div>
-    <p class="hint">깃허브(khmass-liturgy/liturgy)의 전례 시간표 앱 봉사자 명단을 불러옵니다. 기존 출석 기록은 그대로 유지되고 새 이름만 추가됩니다.</p>
+    <p class="hint" id="att-git-hint">깃허브(khmass-liturgy/liturgy)의 전례 시간표 앱 봉사자 명단을 불러옵니다. 기존 출석 기록은 그대로 유지되고 새 이름만 추가됩니다.</p>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between">
-      <h2>🗓 출석부</h2>
+      <h2 id="att-title">🗓 출석부</h2>
       <div class="month-nav no-print">
         <button class="btn btn-sm" onclick="attYear(-1)">◀</button>
         <b id="att-year"></b>
@@ -563,7 +564,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   </div>
   <div class="card att-stats">
     <h2>📊 연도별 출석률 통계</h2>
-    <p class="hint" style="margin:0 0 10px">○출석·✕불참으로 기록된 칸만 셉니다(빈칸은 제외). 월례 회의와 부활·성탄 행사를 모두 포함합니다.</p>
+    <p class="hint" style="margin:0 0 10px">○출석·✕불참으로 기록된 칸만 셉니다(빈칸은 제외). <span id="att-stats-what">월례 회의와 부활·성탄 행사를 모두 포함합니다.</span></p>
     <div class="att-wrap"><table id="att-stats-year"></table></div>
     <h3 style="font-size:15px;color:var(--wine);margin:16px 0 8px">단원별 연도별 출석률</h3>
     <div class="att-wrap"><table id="att-stats-member"></table></div>
@@ -791,28 +792,38 @@ function ensureXLSX(statusId){
 }
 
 /* ════════════════════════ 탭 ════════════════════════ */
-/* 큰 카테고리(전례단 / 사목평의회 / 남성총구역). 전례단만 아래에 작은 탭(회의내용·건의사항…)을 가진다. */
+/* 큰 카테고리(전례단 / 사목평의회 / 남성총구역 …). UNITS 에 있는 단체는 아래에 작은 탭(회의내용·회비관리…)을 가진다. */
 let curCat = 'liturgy', curLitTab = 'meeting';
 /* ── 같은 형식(회의내용·건의사항·명부·출석부)을 쓰는 단체 ──
    전례단 자료는 예전처럼 S 맨 위(S.meetings, S.members…)에, 다른 단체는 S.units[키] 안에 같은 모양으로 둔다.
-   화면 코드는 U() 로 '지금 보고 있는 단체'의 자료를 쓴다. (회비관리·전례표·시간표 명단은 전례단만) */
+   화면 코드는 U() 로 '지금 보고 있는 단체'의 자료를 쓴다. (전례표·시간표 명단은 전례단만)
+   panel: 회의내용 탭을 자기 화면(#tab-키, 회의록은 S.groups[키])으로 쓰는 단체. 나머지 탭만 같이 쓴다. */
 const UNITS = {
   liturgy: { label:'전례단',  meetTitle:'정기회의', memberWord:'단원',   place:'마테오방', dayFn: fourthTuesday, dayText:'넷째 화요일',
              tabs:['meeting','suggest','finance','member','attend'], events:true },
+  men:     { label:'남성총구역', meetTitle:'정기회의', memberWord:'단원', place:'',       dayFn: firstSunday,   dayText:'첫째 일요일',
+             tabs:['meeting','finance','member','attend'], events:false, panel:'men' },
   gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', place:'',        dayFn: null,          dayText:'',
              tabs:['meeting','suggest','member','attend'], events:false }
 };
 let curUnit = 'liturgy';
+// 공용 회의록 화면(#tab-meeting)이 보여 주는 단체. panel 단체로 옮겨가도 바뀌지 않아, 쓰던 글과 올리던 파일이 그대로 그 단체에 남는다.
+let meetUnit = 'liturgy';
 function UNIT(){ return UNITS[curUnit] || UNITS.liturgy; }
-function U(){
-  if(curUnit === 'liturgy' || !UNITS[curUnit]) return S;
+function MUNIT(){ return UNITS[meetUnit] || UNITS.liturgy; }
+function U(){ return unitData(curUnit); }
+function MU(){ return unitData(meetUnit); }
+const finSeen = new WeakSet();   // 줄이 하나도 없는 달은 서버가 rows 를 빼고 주므로 장부마다 한 번 채운다
+function unitData(key){
+  if(key === 'liturgy' || !UNITS[key]) return S;
   if(!S.units || typeof S.units !== 'object' || Array.isArray(S.units)) S.units = {};
-  const u = S.units[curUnit] = (S.units[curUnit] && typeof S.units[curUnit] === 'object') ? S.units[curUnit] : {};
-  ['meetings','attendance','eventDates'].forEach(k=>{ if(!u[k] || typeof u[k] !== 'object' || Array.isArray(u[k])) u[k] = {}; });
-  ['suggestions','members','leftMembers','roster'].forEach(k=>{ if(!Array.isArray(u[k])) u[k] = u[k] && typeof u[k]==='object' ? Object.values(u[k]) : []; });
+  const u = S.units[key] = (S.units[key] && typeof S.units[key] === 'object') ? S.units[key] : {};
+  ['meetings','attendance','eventDates','finance'].forEach(k=>{ if(!u[k] || typeof u[k] !== 'object' || Array.isArray(u[k])) u[k] = {}; });
+  ['suggestions','members','leftMembers','roster','advances'].forEach(k=>{ if(!Array.isArray(u[k])) u[k] = u[k] && typeof u[k]==='object' ? Object.values(u[k]) : []; });
+  if(!finSeen.has(u.finance)){ Object.values(u.finance).forEach(f=>{ if(f) f.rows = f.rows || []; }); finSeen.add(u.finance); }
   return u;
 }
-function unitDate(ym){ const f = UNIT().dayFn; if(!f) return ''; const [y,m] = ym.split('-').map(Number); return fmtDate(f(y,m)); }
+function unitDate(ym){ const f = MUNIT().dayFn; if(!f) return ''; const [y,m] = ym.split('-').map(Number); return fmtDate(f(y,m)); }
 // 단체에 맞춰 메뉴·제목·안내 문구를 바꾼다
 function applyUnitUI(){
   const u = UNIT(), lit = curUnit === 'liturgy';
@@ -823,29 +834,41 @@ function applyUnitUI(){
   const set = (id, t) => { const el = document.getElementById(id); if(el) el.textContent = t; };
   set('mb-add-title', '👤 ' + u.memberWord + ' 등록');
   set('mb-title', '📇 ' + (lit ? '전례단원' : u.label + ' ' + u.memberWord) + ' 명부');
-  set('lm-title', '🚪 ' + (lit ? '탈단 단원' : '빠진 ' + u.memberWord));
-  set('att-day-hint', lit ? '각 달의 넷째 화요일이 회의일입니다.' : '달마다 ' + u.label + ' ' + u.meetTitle + ' 출석을 표시합니다.');
+  set('lm-title', '🚪 ' + (u.memberWord === '단원' ? '탈단 단원' : '빠진 ' + u.memberWord));
+  set('att-day-hint', u.dayText ? '각 달의 ' + u.dayText + '이 회의일입니다.' : '달마다 ' + u.label + ' ' + u.meetTitle + ' 출석을 표시합니다.');
+  set('att-title', '🗓 ' + u.label + ' 출석부');
+  set('att-stats-what', u.events ? '월례 회의와 부활·성탄 행사를 모두 포함합니다.' : '');
+  set('att-add-title', lit ? '🔄 명단 가져오기 / 단원 추가' : '👤 ' + u.memberWord + ' 추가');
+  set('fin-up-title', '📤 ' + u.label + ' 회비 엑셀 업로드');
+  set('dues-title', '💰 ' + u.label + ' 월회비 납부 현황');
+  const nn = document.getElementById('att-newname'); if(nn) nn.placeholder = '새 ' + u.memberWord + ' 이름';
   set('meet-file-title', lit ? '📎 회의 자료 첨부 (엑셀 전례표·한글)' : '📎 회의 자료 첨부 (엑셀·한글)');
   const show = (sel, on) => document.querySelectorAll(sel).forEach(el=>{ el.style.display = on ? '' : 'none'; });
   show('#sched-card', lit);
-  show('[onclick="fetchRoster()"]', lit);
+  show('[onclick="fetchRoster()"], #att-git-hint, #dues-fixed', lit);
+  show('#dues-set', !lit);
+  ['fin-status','finx-status','mb-status','att-status'].forEach(id=>set(id, ''));   // 앞 단체에서 나온 안내 지우기
 }
 // 단체를 바꾸면 그 단체 자료로 화면을 다시 그린다
 function renderUnit(){
-  renderMeetings(); renderSuggest(); renderMembers(); renderAttend(); loadMeetingForm();
-  if(curUnit === 'liturgy'){ renderFinance(); renderDues(); renderSched(); }
+  advPayId = null;
+  renderSuggest(); renderMembers(); renderAttend(); renderFinance(); renderDues();
+  if(UNIT().panel || meetUnit === curUnit) return;   // 공용 회의록 화면은 그대로 (쓰던 글을 지우지 않는다)
+  meetUnit = curUnit; schedSelName = '';
+  renderMeetings(); loadMeetingForm();
+  if(curUnit === 'liturgy') renderSched();
 }
 function showTab(id){
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
-  document.getElementById('tab-'+id).classList.add('on');
+  document.getElementById('tab-'+(id==='meeting' && UNIT().panel ? UNIT().panel : id)).classList.add('on');
   document.querySelectorAll('#main-nav button').forEach(b=>b.classList.toggle('on', b.dataset.tab===id));
   curLitTab = id;
 }
 function showCat(cat){
   curCat = cat;
   document.querySelectorAll('#cat-nav button').forEach(b=>b.classList.toggle('on', b.dataset.cat===cat));
-  const lit = !!UNITS[cat];   // 전례단·9-2구역: 아래에 작은 탭(회의내용·건의사항…)
-  if(lit && cat !== curUnit){ curUnit = cat; schedSelName = ''; applyUnitUI(); renderUnit(); }
+  const lit = !!UNITS[cat];   // 전례단·남성총구역·9-2구역: 아래에 작은 탭(회의내용·회비관리…)
+  if(lit && cat !== curUnit){ curUnit = cat; applyUnitUI(); renderUnit(); }
   else if(lit) applyUnitUI();
   document.getElementById('main-nav').style.display = lit ? 'flex' : 'none';
   document.querySelector('header').classList.toggle('no-subnav', !lit);
@@ -859,8 +882,8 @@ function loadMeetingForm(){
   const ym = document.getElementById('meet-ym').value;
   if(!ym) return;
   const [y,m] = ym.split('-').map(Number);
-  const u = UNIT(), auto = unitDate(ym);
-  const rec = U().meetings[ym];
+  const u = MUNIT(), auto = unitDate(ym);
+  const rec = MU().meetings[ym];
   document.getElementById('meet-date').value  = rec?.date || auto;
   document.getElementById('meet-place').value = rec?.place || u.place;
   document.getElementById('meet-count').value = rec?.count ?? '';
@@ -869,7 +892,7 @@ function loadMeetingForm(){
   renderMeetPhotos();
 }
 function buildMeetRec(ym){
-  const old = U().meetings[ym];
+  const old = MU().meetings[ym];
   const body = rteGet('meet-content');
   const r = {
     date:  document.getElementById('meet-date').value,
@@ -886,7 +909,7 @@ function buildMeetRec(ym){
 function saveMeeting(){
   const ym = document.getElementById('meet-ym').value;
   if(!ym){ alert('회의 월을 선택하세요'); return; }
-  U().meetings[ym] = buildMeetRec(ym);
+  MU().meetings[ym] = buildMeetRec(ym);
   persist(); renderMeetings(); renderMeetPhotos();
   const st = document.getElementById('meet-status');
   st.textContent = '✅ 저장됨'; st.style.color='var(--ok)';
@@ -894,13 +917,13 @@ function saveMeeting(){
 }
 function renderMeetings(){
   const box = document.getElementById('meet-list');
-  const keys = Object.keys(U().meetings).sort().reverse();
+  const keys = Object.keys(MU().meetings).sort().reverse();
   if(!keys.length){ box.innerHTML = '<div class="empty">저장된 회의록이 없습니다.</div>'; return; }
   box.innerHTML = keys.map(ym=>{
-    const r = U().meetings[ym];
+    const r = MU().meetings[ym];
     const [y,m] = ym.split('-');
     return `<div class="meet-item" data-ym="${esc(ym)}">
-      <h3>${Number(y)}년 ${Number(m)}월 ${esc(UNIT().label)} ${esc(UNIT().meetTitle)}</h3>
+      <h3>${Number(y)}년 ${Number(m)}월 ${esc(MUNIT().label)} ${esc(MUNIT().meetTitle)}</h3>
       <div class="meet-meta">${esc(r.date)} · ${esc(r.place)}${r.count?` · 참석 ${esc(r.count)}명`:''}
         <button class="btn btn-sm no-print" onclick="editMeeting('${ym}')">수정</button>
         <button class="btn btn-sm btn-danger no-print" onclick="delMeeting('${ym}')">삭제</button></div>
@@ -949,7 +972,7 @@ function printMeetRange(scope){
   if(!sel.length){ alert('고른 기간에 회의록이 없습니다.'); return; }
   items.forEach(d=>{ if(!sel.includes(d)) d.classList.add('prt-hide'); });
   sel.forEach(d=>box.appendChild(d));                     // 인쇄는 오래된 달부터
-  const label = scope==='liturgy' ? UNIT().label : GROUPS[scope].label;
+  const label = scope==='liturgy' ? MUNIT().label : GROUPS[scope].label;
   const ymTxt = s => { const [y,m] = s.split('-'); return y+'년 '+Number(m)+'월'; };
   const title = document.createElement('div');
   title.className = 'prt-title';
@@ -1076,7 +1099,7 @@ function meetDocxBlob(scope, list, title, pageEach){
   const body = [ dxPara([dxRun(title, {b:true, sz:32, color:'6E1E2B'})], {after:240, jc:'center'}) ];
   list.forEach(([ym, r], i)=>{
     const [y,m] = ym.split('-').map(Number);
-    const head = y+'년 '+m+'월 '+(G ? G.label+' 회의' : UNIT().label+' '+UNIT().meetTitle);
+    const head = y+'년 '+m+'월 '+(G ? G.label+' 회의' : MUNIT().label+' '+MUNIT().meetTitle);
     body.push(dxPara([dxRun(head, {b:true, sz:28, color:'6E1E2B'})], {pageBreak: pageEach && i>0, after:60}));
     const meta = [r.date, r.place, r.count ? '참석 '+r.count+'명' : ''].filter(Boolean).join(' · ');
     if(meta) body.push(dxPara([dxRun(meta, {color:'8A7F72', sz:19})], {after:120}));
@@ -1763,10 +1786,10 @@ function downloadMeetDocx(scope){
   const bar = document.querySelector(`.prt-bar[data-scope="${scope}"]`); if(!bar) return;
   let a = bar.querySelector('[data-prt=from]').value || '0000-01', b = bar.querySelector('[data-prt=to]').value || '9999-12';
   if(a > b) [a, b] = [b, a];
-  const recs = scope==='liturgy' ? U().meetings : grp(scope).meetings;
+  const recs = scope==='liturgy' ? MU().meetings : grp(scope).meetings;
   const list = Object.keys(recs||{}).filter(ym=>ym>=a && ym<=b && recs[ym]).sort().map(ym=>[ym, recs[ym]]);
   if(!list.length){ alert('고른 기간에 회의록이 없습니다.'); return; }
-  const label = scope==='liturgy' ? UNIT().label : GROUPS[scope].label;
+  const label = scope==='liturgy' ? MUNIT().label : GROUPS[scope].label;
   const ymTxt = s => { const [y,m] = s.split('-'); return y+'년 '+Number(m)+'월'; };
   const first = list[0][0], last = list[list.length-1][0];
   const title = `${label} 회의록 (${first===last ? ymTxt(first) : ymTxt(first)+' ~ '+ymTxt(last)}, ${list.length}건)`;
@@ -1790,31 +1813,31 @@ function delMeeting(ym){
   if(mf.length && fbDB && firebase.auth().currentUser){
     mf.forEach(f=>fbDB.ref(GRP_FILE_PATH+'/'+f.id).remove().catch(()=>{}));
   }
-  delete U().meetings[ym]; persist(); renderMeetings(); renderMeetPhotos();
+  delete MU().meetings[ym]; persist(); renderMeetings(); renderMeetPhotos();
 }
 
 /* ── 회의록 사진 (전례단 · 사목평의회 · 남성총구역 공통) ──
    scope 로 어느 단체의 사진인지 가린다: 'liturgy'(전례단) 또는 GROUP_KEYS 의 키(pastoral / men).
-   목록(메타데이터) — 전례단: U().meetings[ym].photos / 다른 단체: S.groups[키].photos[ym]
+   목록(메타데이터) — 전례단: MU().meetings[ym].photos / 다른 단체: S.groups[키].photos[ym]
      (다른 단체는 자료 파일처럼 회의록 글과 따로 두므로, 회의록을 지워도 사진은 남는다)
    사진 본문은 모두 jeonrye/meetingFiles 에 둔다.
    사진은 올리기 전에 브라우저에서 줄이고(긴 변 1600px JPEG), 미리보기용 작은 사진(320px)을 id+'t' 로 따로 둔다. */
 const PHOTO_MAX = 20;
 const photoUrls = {};   // 이미 받은 사진의 blob 주소 캐시
 function photoList(scope, ym){
-  const v = scope==='liturgy' ? (U().meetings[ym] && U().meetings[ym].photos) : grp(scope).photos[ym];
+  const v = scope==='liturgy' ? (MU().meetings[ym] && MU().meetings[ym].photos) : grp(scope).photos[ym];
   return Array.isArray(v) ? v.filter(Boolean) : Object.values(v || {});
 }
 // 회의록 글 없이 사진(전례표 등)만 먼저 붙일 때 쓰는 빈 회의록
 function blankMeetRec(ym){
   const [y,m] = ym.split('-').map(Number);
-  return { date: unitDate(ym), place: UNIT().place, count:'', content:'', savedAt: new Date().toISOString() };
+  return { date: unitDate(ym), place: MUNIT().place, count:'', content:'', savedAt: new Date().toISOString() };
 }
 function photoListSet(scope, ym, list){
   if(scope==='liturgy'){
     // 아직 저장 전이면 지금 작성칸의 글과 함께 기록을 만든다. 작성칸과 다른 달이면(전례표 올리기 등) 빈 회의록으로.
-    if(!U().meetings[ym]) U().meetings[ym] = (ym === document.getElementById('meet-ym').value) ? buildMeetRec(ym) : blankMeetRec(ym);
-    if(list.length) U().meetings[ym].photos = list; else delete U().meetings[ym].photos;
+    if(!MU().meetings[ym]) MU().meetings[ym] = (ym === document.getElementById('meet-ym').value) ? buildMeetRec(ym) : blankMeetRec(ym);
+    if(list.length) MU().meetings[ym].photos = list; else delete MU().meetings[ym].photos;
   } else {
     if(list.length) grp(scope).photos[ym] = list; else delete grp(scope).photos[ym];
   }
@@ -1954,11 +1977,11 @@ function handlePhotoClick(e){
 }
 
 /* ── 전례단 회의록 전례표(엑셀) 첨부 ──
-   사진과 같은 방식: 목록(메타데이터)은 U().meetings[ym].files, 파일 본문(base64)은 jeonrye/meetingFiles/{id}.
+   사진과 같은 방식: 목록(메타데이터)은 MU().meetings[ym].files, 파일 본문(base64)은 jeonrye/meetingFiles/{id}.
    엑셀은 손대지 않고 원본 그대로 저장해 받을 때도 같은 파일이 나온다. */
 const MEET_FILE_EXT = ['xlsx','xls','xlsm','csv','hwp','hwpx'];
 function meetFiles(ym){
-  const v = U().meetings[ym] && U().meetings[ym].files;
+  const v = MU().meetings[ym] && MU().meetings[ym].files;
   return Array.isArray(v) ? v.filter(Boolean) : Object.values(v || {});
 }
 function meetFileRows(ym, canDel){
@@ -1994,7 +2017,7 @@ async function uploadMeetFiles(input){
   const ym = document.getElementById('meet-ym').value;
   if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
-  if(!U().meetings[ym]) U().meetings[ym] = buildMeetRec(ym);   // 아직 저장 전이면 지금 입력한 글과 함께 기록을 만든다
+  if(!MU().meetings[ym]) MU().meetings[ym] = buildMeetRec(ym);   // 아직 저장 전이면 지금 입력한 글과 함께 기록을 만든다
   let ok = 0; const fails = [], skipped = [], hwps = [];
   for(let i=0; i<files.length; i++){
     const f = files[i];
@@ -2014,7 +2037,7 @@ async function uploadMeetFiles(input){
       await fbDB.ref(GRP_FILE_PATH+'/'+id).set({name:f.name, type, size:f.size, data});
       const list = meetFiles(ym).slice();
       list.push({id, name:f.name, type, size:f.size, uploadedAt:new Date().toISOString(), by:firebase.auth().currentUser.email});
-      U().meetings[ym].files = list;
+      MU().meetings[ym].files = list;
       persist();
       ok++;
       if(isHwp) hwps.push(f);
@@ -2026,9 +2049,9 @@ async function uploadMeetFiles(input){
   // 한글 회의 자료는 내용을 그 달 회의록에도 넣는다
   for(const f of hwps){
     grpMsg(st, '📝 "'+f.name+'" 내용을 회의록에 넣는 중…', 'info');
-    const before = JSON.stringify(U().meetings[ym] || null);
+    const before = JSON.stringify(MU().meetings[ym] || null);
     const filled = await meetingFillFromHwp('liturgy', ym, new Uint8Array(await f.arrayBuffer()), f.name);
-    if(filled && JSON.stringify(U().meetings[ym] || null) === before && skipped.includes(f.name)) grpMsg(st, msg+' (회의록에도 이미 들어 있습니다)', cls);
+    if(filled && JSON.stringify(MU().meetings[ym] || null) === before && skipped.includes(f.name)) grpMsg(st, msg+' (회의록에도 이미 들어 있습니다)', cls);
   }
 }
 async function downloadStoredFile(id, name, btn){
@@ -2057,7 +2080,7 @@ async function removeMeetFile(ym, id){
   try{ await fbDB.ref(GRP_FILE_PATH+'/'+id).remove(); }
   catch(e){ alert('삭제 실패: '+grpErr(e)); return; }
   const rest = meetFiles(ym).filter(x=>x.id!==id);
-  if(rest.length) U().meetings[ym].files = rest; else delete U().meetings[ym].files;
+  if(rest.length) MU().meetings[ym].files = rest; else delete MU().meetings[ym].files;
   persist(); renderMeetFiles(); renderMeetings();
 }
 /* 크게 보기 */
@@ -2149,20 +2172,20 @@ function finMove(d){
   finYM = y+'-'+String(m).padStart(2,'0');
   renderFinance();
 }
-function getFin(ym){ if(!S.finance[ym]) S.finance[ym] = { carry:null, rows:[] }; return S.finance[ym]; }
+function getFin(ym){ if(!U().finance[ym]) U().finance[ym] = { carry:null, rows:[] }; return U().finance[ym]; }
 function carryOf(ym){
   // 명시 이월금이 있으면 그 값, 없으면 직전 달 잔액을 재귀 계산
-  const f = S.finance[ym];
+  const f = U().finance[ym];
   if(f && f.carry !== null && f.carry !== undefined && f.carry !== '') return Number(f.carry);
   let [y,m] = ym.split('-').map(Number);
   m--; if(m<1){m=12;y--;}
   const prevYM = y+'-'+String(m).padStart(2,'0');
   // 직전 달에 내역이 없어도(거래 없는 달) 그 앞 달 잔액을 그대로 이어받는다. 더 앞에 기록이 전혀 없을 때만 0.
-  if(!S.finance[prevYM] && !Object.keys(S.finance).some(k=>k < prevYM)) return 0;
+  if(!U().finance[prevYM] && !Object.keys(U().finance).some(k=>k < prevYM)) return 0;
   return balanceOf(prevYM);
 }
 function balanceOf(ym){
-  const f = S.finance[ym]; if(!f) return carryOf(ym);
+  const f = U().finance[ym]; if(!f) return carryOf(ym);
   const inc = f.rows.filter(r=>r.type==='수입').reduce((a,r)=>a+Number(r.amt||0),0);
   const out = f.rows.filter(r=>r.type==='지출').reduce((a,r)=>a+Number(r.amt||0),0);
   return carryOf(ym) + inc - out;
@@ -2183,7 +2206,7 @@ function updFin(i,k,v){
 }
 /* 이월금에서 시작해 표에 보이는 순서대로 누적한 줄별 잔액 */
 function finRunningBalances(){
-  const rows = (S.finance[finYM] || {}).rows || [];
+  const rows = (U().finance[finYM] || {}).rows || [];
   let bal = carryOf(finYM);
   return rows.map(r=>{
     bal += (r.type==='지출' ? -1 : 1) * Number(r.amt||0);
@@ -2210,7 +2233,7 @@ function delFinRow(i){
 }
 
 /* ── 선지출: 단원이 먼저 낸 돈 ──
-   장부(S.finance)와 따로 둔다. 은행 엑셀을 올리면 그 달 장부가 통째로 바뀌므로 거기 섞으면 사라진다.
+   장부(U().finance)와 따로 둔다. 은행 엑셀을 올리면 그 달 장부가 통째로 바뀌므로 거기 섞으면 사라진다.
    지급한 선지출은 장부의 지출 줄과 advIds:[선지출 id…] 로 잇는다.
      - advAuto:true  → 지급 처리할 때 이 앱이 만들어 넣은 줄 (지급을 취소하면 줄도 뺀다)
      - advAuto 없음  → 은행 엑셀에서 온 줄에 이어 붙인 것 (지급을 취소해도 줄은 남는다)
@@ -2218,8 +2241,8 @@ function delFinRow(i){
 let advPayId = null;   // 지급 처리 입력칸이 열려 있는 선지출
 const advAmt = list => list.reduce((a,x)=>a+Number(x.amt||0),0);
 // ym 달 말일 기준으로 아직 돌려주지 않은 선지출
-function advOpenAt(ym){ return (S.advances||[]).filter(a=>String(a.date||'').slice(0,7) <= ym && (!a.paid || String(a.paid).slice(0,7) > ym)); }
-function advById(id){ return (S.advances||[]).find(a=>a.id===id); }
+function advOpenAt(ym){ return (U().advances||[]).filter(a=>String(a.date||'').slice(0,7) <= ym && (!a.paid || String(a.paid).slice(0,7) > ym)); }
+function advById(id){ return (U().advances||[]).find(a=>a.id===id); }
 function advRefresh(){ persist(); renderFinance(); renderDues(); }
 function addAdvance(){
   const g = id => document.getElementById(id);
@@ -2228,9 +2251,9 @@ function addAdvance(){
   if(!who){ alert('먼저 낸 사람을 입력하세요'); g('adv-who').focus(); return; }
   if(!desc){ alert('내용을 입력하세요'); g('adv-desc').focus(); return; }
   if(!(amt > 0)){ alert('금액을 입력하세요'); g('adv-amt').focus(); return; }
-  S.advances = S.advances || [];
+  U().advances = U().advances || [];
   let id = Date.now(); while(advById(id)) id++;
-  S.advances.push({ id, date, who, desc, amt, paid:'' });
+  U().advances.push({ id, date, who, desc, amt, paid:'' });
   g('adv-who').value = ''; g('adv-desc').value = ''; g('adv-amt').value = '';
   advRefresh();
 }
@@ -2245,9 +2268,9 @@ const advDays = (p,q) => Math.abs(new Date(p) - new Date(q)) / 864e5;
 const advNamed = (r, who) => !!advFlat(who) && advFlat(r.desc).includes(advFlat(who));
 // 이 선지출을 돌려준 것으로 보이는 장부의 지출: 금액이 같은 것, 또는 그 사람의 미지급을 모두 합친 금액
 function advFindRows(a){
-  const mine = (S.advances||[]).filter(x=>!x.paid && advFlat(x.who)===advFlat(a.who));
+  const mine = (U().advances||[]).filter(x=>!x.paid && advFlat(x.who)===advFlat(a.who));
   const out = [];
-  Object.values(S.finance).forEach(f=>((f && f.rows)||[]).forEach(r=>{
+  Object.values(U().finance).forEach(f=>((f && f.rows)||[]).forEach(r=>{
     if(r.type!=='지출' || (r.advIds||[]).length || !r.date || r.date < a.date || advDays(r.date, a.date) > 200) return;
     const named = advNamed(r, a.who), bundle = mine.filter(x=>x.date <= r.date);
     if(Number(r.amt)===Number(a.amt)) out.push({ r, ids:[a.id], named });
@@ -2277,7 +2300,7 @@ function payAdvance(id){
   advRefresh();
 }
 function advBookRow(id){
-  for(const ym of Object.keys(S.finance)){ const rows = (S.finance[ym]||{}).rows || []; const i = rows.findIndex(r=>(r.advIds||[]).includes(id)); if(i >= 0) return { rows, i, r:rows[i] }; }
+  for(const ym of Object.keys(U().finance)){ const rows = (U().finance[ym]||{}).rows || []; const i = rows.findIndex(r=>(r.advIds||[]).includes(id)); if(i >= 0) return { rows, i, r:rows[i] }; }
   return null;
 }
 function advUnlink(r, id){ r.advIds = (r.advIds||[]).filter(x=>x!==id); if(!r.advIds.length){ delete r.advIds; delete r.advAuto; } }
@@ -2294,7 +2317,7 @@ function delAdvance(id){
   const b = advBookRow(id);
   if(!confirm(a.date+' '+a.who+' · '+a.desc+' '+comma(a.amt)+'원\n이 선지출 기록을 지울까요?'+(b ? '\n(회비 내역의 지출은 그대로 남습니다)' : ''))) return;
   if(b) advUnlink(b.r, id);
-  S.advances = S.advances.filter(x=>x.id!==id);
+  U().advances = U().advances.filter(x=>x.id!==id);
   if(advPayId===id) advPayId = null;
   advRefresh();
 }
@@ -2310,16 +2333,16 @@ function advReconcile(byYM){
   const fresh = Object.keys(byYM).flatMap(ym=>byYM[ym]).filter(r=>r.type==='지출');
   const free = r => !(r.advIds||[]).length;
   let linked = 0, kept = 0, lost = 0;
-  Object.keys(byYM).forEach(ym=>((S.finance[ym]||{}).rows||[]).filter(o=>(o.advIds||[]).length && !o.advAuto).forEach(o=>{
+  Object.keys(byYM).forEach(ym=>((U().finance[ym]||{}).rows||[]).filter(o=>(o.advIds||[]).length && !o.advAuto).forEach(o=>{
     const c = fresh.filter(r=>free(r) && r.date===o.date && Number(r.amt)===Number(o.amt));
     const hit = c.find(r=>r.desc===o.desc) || c[0];
     if(hit) hit.advIds = o.advIds.slice(); else lost++;
   }));
-  let autos = Object.keys(S.finance).flatMap(ym=>((S.finance[ym]||{}).rows||[]).filter(o=>o.advAuto && advOfRow(o).length).map(o=>({ ym, o, a:advOfRow(o)[0] })));
+  let autos = Object.keys(U().finance).flatMap(ym=>((U().finance[ym]||{}).rows||[]).filter(o=>o.advAuto && advOfRow(o).length).map(o=>({ ym, o, a:advOfRow(o)[0] })));
   const near = (r, t) => r.date >= t.a.date && advDays(r.date, t.o.date) <= 10;
   const join = (r, ts) => {
     r.advIds = ts.map(t=>t.a.id);
-    ts.forEach(t=>{ t.a.paid = r.date; if(!byYM[t.ym]) S.finance[t.ym].rows = S.finance[t.ym].rows.filter(x=>x!==t.o); });
+    ts.forEach(t=>{ t.a.paid = r.date; if(!byYM[t.ym]) U().finance[t.ym].rows = U().finance[t.ym].rows.filter(x=>x!==t.o); });
     autos = autos.filter(t=>!ts.includes(t)); linked += ts.length;
   };
   const same = t => fresh.filter(r=>free(r) && Number(r.amt)===Number(t.o.amt) && near(r, t)).sort((p,q)=>advDays(p.date,t.o.date)-advDays(q.date,t.o.date));
@@ -2341,7 +2364,7 @@ function advReconcile(byYM){
 function renderAdvances(){
   const tb = document.getElementById('adv-body'); if(!tb) return;
   const byDate = (p,q)=> p.date<q.date?-1 : p.date>q.date?1 : p.id-q.id;
-  const open = (S.advances||[]).filter(a=>!a.paid).sort(byDate), paid = (S.advances||[]).filter(a=>a.paid).sort((p,q)=>-byDate(p,q));
+  const open = (U().advances||[]).filter(a=>!a.paid).sort(byDate), paid = (U().advances||[]).filter(a=>a.paid).sort((p,q)=>-byDate(p,q));
   const showPaid = document.getElementById('adv-all').checked;
   const dt = document.getElementById('adv-date'); if(!dt.value) dt.value = fmtDate(new Date());
   document.getElementById('adv-names').innerHTML = duesNameSets().active.slice().sort((a,b)=>a.localeCompare(b,'ko')).map(n=>`<option value="${esc(n)}">`).join('');
@@ -2382,8 +2405,8 @@ function renderAdvances(){
 function renderFinance(){
   renderAdvances();
   const [y,m] = finYM.split('-').map(Number);
-  document.getElementById('fin-title').textContent = y+'년 '+m+'월';
-  const f = S.finance[finYM] || { carry:null, rows:[] };
+  document.getElementById('fin-title').textContent = UNIT().label+' '+y+'년 '+m+'월';
+  const f = U().finance[finYM] || { carry:null, rows:[] };
   document.getElementById('fin-carry').value = (f.carry ?? carryOf(finYM));
   const tb = document.getElementById('fin-body');
   if(!f.rows.length){
@@ -2405,7 +2428,7 @@ function renderFinance(){
   finxInit();
 }
 function renderFinFoot(){
-  const f = S.finance[finYM] || { rows:[] };
+  const f = U().finance[finYM] || { rows:[] };
   const inc = f.rows.filter(r=>r.type==='수입').reduce((a,r)=>a+Number(r.amt||0),0);
   const out = f.rows.filter(r=>r.type==='지출').reduce((a,r)=>a+Number(r.amt||0),0);
   const carry = carryOf(finYM), bal = carry + inc - out;
@@ -2442,10 +2465,11 @@ function excelDateToStr(v){
 function importFinanceExcel(input){
   const file = input.files[0]; if(!file) return;
   if(!ensureXLSX('fin-status')){ input.value=''; return; }
-  const st = document.getElementById('fin-status');
+  const st = document.getElementById('fin-status'), forUnit = curUnit;
   const rd = new FileReader();
   rd.onload = e => {
     try{
+      if(curUnit !== forUnit) throw new Error('파일을 읽는 동안 단체를 바꿔서 가져오지 않았습니다. 다시 올려 주세요.');
       const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellDates:true});
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
@@ -2521,7 +2545,7 @@ function importFinanceExcel(input){
       persist(); renderFinance(); renderDues();
       st.textContent = `✅ ${n}건 가져옴 (${months[0]} ~ ${months[months.length-1]}${firstCarry!==null?`, 시작 이월금 ${comma(firstCarry)}원`:''})`;
       st.style.color='var(--ok)';
-      const seen = S.advances.filter(a=>!a.paid && advFindRows(a).some(x=>x.named)).length, note = [];
+      const seen = U().advances.filter(a=>!a.paid && advFindRows(a).some(x=>x.named)).length, note = [];
       if(adv.linked) note.push('선지출 지급 '+adv.linked+'건은 엑셀의 지출과 연결했습니다(두 번 빠지지 않음)');
       if(adv.kept) note.push('엑셀에 없는 선지출 지급 '+adv.kept+'건은 지우지 않고 남겼습니다');
       if(adv.lost) note.push('⚠ 선지출과 연결됐던 지출 '+adv.lost+'건이 새 엑셀에 없습니다');
@@ -2545,7 +2569,7 @@ function downloadFinanceTemplate(){
   const ws = XLSX.utils.aoa_to_sheet(data);
   ws['!cols'] = [{wch:12},{wch:8},{wch:30},{wch:12}];
   XLSX.utils.book_append_sheet(wb, ws, '회비내역');
-  XLSX.writeFile(wb, '전례단_회비_양식.xlsx');
+  XLSX.writeFile(wb, UNIT().label+'_회비_양식.xlsx');
 }
 
 /* ── 기간별 엑셀 저장 ──
@@ -2563,7 +2587,7 @@ function finxPreset(kind){
   else if(kind==='year'){ f.value = y+'-01'; t.value = now; }
   else if(kind==='lastyear'){ f.value = (y-1)+'-01'; t.value = (y-1)+'-12'; }
   else {
-    const ks = Object.keys(S.finance).filter(k=>((S.finance[k]||{}).rows||[]).length).sort();
+    const ks = Object.keys(U().finance).filter(k=>((U().finance[k]||{}).rows||[]).length).sort();
     f.value = ks[0] || now; t.value = ks[ks.length-1] || now;
   }
 }
@@ -2593,7 +2617,7 @@ function exportFinanceExcel(){
   const loose = { dues:0, gift:0, duesN:0, giftN:0 };
   let nRows = 0, lastBal = carryOf(from);
   months.forEach(ym=>{
-    const rows = ((S.finance[ym]||{}).rows) || [];
+    const rows = ((U().finance[ym]||{}).rows) || [];
     const carry = carryOf(ym);
     let bal = carry;
     const part = { dues:0, gift:0, etc:0, inc:0, out:0 };
@@ -2650,7 +2674,7 @@ function exportFinanceExcel(){
 
   // ④ 선지출: 기간 안에 냈거나 지급했거나, 기간 말까지 못 돌려준 것
   const advS = [['먼저 낸 날짜','먼저 낸 사람','내용','금액','상태','지급일']];
-  const advL = (S.advances||[]).filter(a=>a.date.slice(0,7) <= to && (!a.paid || a.paid.slice(0,7) >= from)).sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:p.id-q.id);
+  const advL = (U().advances||[]).filter(a=>a.date.slice(0,7) <= to && (!a.paid || a.paid.slice(0,7) >= from)).sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:p.id-q.id);
   const openEnd = new Set(advOpenAt(to).map(a=>a.id));
   advL.forEach(a=>advS.push([a.date, a.who, a.desc, Number(a.amt||0), openEnd.has(a.id) ? '미지급' : '지급', openEnd.has(a.id) ? '' : a.paid]));
   advS.push(['', '', '미지급 합계', advEnd, '', '']);
@@ -2671,13 +2695,19 @@ function exportFinanceExcel(){
   XLSX.utils.book_append_sheet(wb, sheet(expRows, [12, ...EXP_KEYS.map(()=>13), 12], 1), '지출 항목별');
   XLSX.utils.book_append_sheet(wb, sheet(per, [24,10,12,14,12], 2), '단원별 합계');
   XLSX.utils.book_append_sheet(wb, sheet(advS, [13,13,36,12,9,12], 3), '선지출');
-  const fname = from===to ? `전례단_회비_${from}.xlsx` : `전례단_회비_${from}_${to}.xlsx`;
+  const fname = UNIT().label + (from===to ? `_회비_${from}.xlsx` : `_회비_${from}_${to}.xlsx`);
   XLSX.writeFile(wb, fname);
   st.textContent = `✅ ${fname} 저장 (${months.length}개월, ${nRows}건)`; st.style.color = 'var(--ok)';
 }
 
 /* 월회비(5,000원) 납부 현황 */
-const DUES = 5000;
+const DUES = 5000;   // 전례단. 다른 단체는 화면에서 정한 금액(duesAmt)을 쓰고, 정하기 전에는 5,000원으로 본다
+function duesOf(){ return curUnit === 'liturgy' ? DUES : (Number(U().duesAmt) > 0 ? Number(U().duesAmt) : DUES); }
+function setDuesAmt(v){
+  v = Math.round(Number(v||0));
+  if(!(v >= 100)){ alert('월회비는 100원 이상으로 입력하세요'); renderDues(); return; }
+  U().duesAmt = v; persist(); renderDues(); renderFinFoot();
+}
 let duesY = new Date().getFullYear();
 function duesYear(d){ duesY += d; renderDues(); }
 /* 수입 1건을 회비 / 후원금(빨랑카 등) / 기타로 나눈다. 회비 표와 월별 합계가 같은 기준을 쓴다.
@@ -2688,8 +2718,8 @@ function duesYear(d){ duesY += d; renderDues(); }
    이름 후보에는 탈단 단원도 넣는다 — 그만둔 단원의 지난 입금이 '이름 없음'으로 빠지지 않게. */
 const GIFT_RE = /빨랑카|빠랑카|팔랑카|빨랑까|빠랑까|후원|찬조|기부|헌금|격려금|축하금/;
 function duesNameSets(){
-  const active = [...new Set([...S.roster, ...S.members.map(m=>m.name)])].filter(Boolean);
-  const left = (S.leftMembers||[]).map(m=>m.name).filter(n=>n && !active.includes(n));
+  const active = [...new Set([...U().roster, ...U().members.map(m=>m.name)])].filter(Boolean);
+  const left = (U().leftMembers||[]).map(m=>m.name).filter(n=>n && !active.includes(n));
   return { active, left, all: active.concat(left) };
 }
 function makeIncomeClassifier(names){
@@ -2698,6 +2728,7 @@ function makeIncomeClassifier(names){
        - 다른 후보에 포함되는 이름은 버린다 ('김민' ⊂ '김민수' → 김민수)
        - 그러고도 서로 다른 이름이 둘 이상 남으면 (예: "김민 이영희 합산")
          누구 것인지 알 수 없으므로 배정하지 않고 따로 보여준다. */
+  const DU = duesOf();
   const flat = s => String(s==null?'':s).replace(/\s+/g,'');
   const cand = names.map(n=>({name:n, key:flat(n)})).filter(c=>c.key);
   return r => {
@@ -2707,7 +2738,7 @@ function makeIncomeClassifier(names){
     const amt = Number(r.amt||0);
     let kind;
     if(GIFT_RE.test(d)) kind = 'gift';
-    else if(amt % DUES === 0 && amt <= DUES*12) kind = 'dues';
+    else if(amt % DU === 0 && amt <= DU*12) kind = 'dues';
     else kind = who.length ? 'gift' : 'etc';
     return { kind, who };
   };
@@ -2741,7 +2772,7 @@ function renderDuesCats(classify){
   };
   let any = false;
   for(let m=1; m<=12; m++){
-    ((S.finance[Y+'-'+String(m).padStart(2,'0')]||{}).rows||[]).forEach(r=>{
+    ((U().finance[Y+'-'+String(m).padStart(2,'0')]||{}).rows||[]).forEach(r=>{
       if(!(Number(r.amt)>0)) return;
       any = true;
       if(r.type==='지출'){ put('x_'+expCat(finExpDesc(r))[0], m, r); put('x_total', m, r); }
@@ -2767,12 +2798,12 @@ function renderDuesCats(classify){
   let bal = '<tr><td class="att-name" style="color:var(--wine)">월말 잔액</td>';
   for(let m=1; m<=12; m++){
     const ym = Y+'-'+String(m).padStart(2,'0');
-    bal += `<td class="r" style="color:var(--wine)">${S.finance[ym] ? comma(balanceOf(ym)) : ''}</td>`;
+    bal += `<td class="r" style="color:var(--wine)">${U().finance[ym] ? comma(balanceOf(ym)) : ''}</td>`;
   }
   bal += '<td></td></tr>';
   let adv = '';
   for(let m=1; m<=12; m++){
-    const ym = Y+'-'+String(m).padStart(2,'0'), open = S.finance[ym] ? advOpenAt(ym) : [];
+    const ym = Y+'-'+String(m).padStart(2,'0'), open = U().finance[ym] ? advOpenAt(ym) : [];
     adv += `<td class="r"${open.length?` title="${esc(open.map(a=>`${a.date} ${a.who} ${a.desc} ${comma(a.amt)}원`).join('\n'))}"`:''}>${open.length?comma(advAmt(open)):''}</td>`;
   }
   if(/title=/.test(adv)) bal += `<tr><td class="att-name">미지급 선지출</td>${adv}<td></td></tr>`;
@@ -2791,13 +2822,16 @@ function renderDuesCats(classify){
 function renderDues(){
   const el = document.getElementById('dues-table'); if(!el) return;
   document.getElementById('dues-year').textContent = duesY+'년';
-  const NS = duesNameSets();
-  if(!NS.all.length){ el.innerHTML='<tr><td class="empty">단원 명단이 없습니다.</td></tr>'; return; }
+  const NS = duesNameSets(), DU = duesOf();
+  document.getElementById('dues-amt').value = DU;
+  document.querySelectorAll('.dues-unit').forEach(e=>{ e.textContent = comma(DU)+'원'; });
+  document.querySelectorAll('.dues-max').forEach(e=>{ e.textContent = comma(DU*12)+'원'; });
+  if(!NS.all.length){ el.innerHTML='<tr><td class="empty">단원 명단이 없습니다. 단원 관리에서 등록하면 이름별로 집계됩니다.</td></tr>'; renderDuesCats(makeIncomeClassifier([])); return; }
   const classify = makeIncomeClassifier(NS.all);
   const byName = {}, giftBy = {}, ambiguous = [], unmatched = [], giftNoName = [];
-  Object.keys(S.finance).forEach(ym=>{
+  Object.keys(U().finance).forEach(ym=>{
     if(!ym.startsWith(String(duesY))) return;
-    ((S.finance[ym]||{}).rows||[]).forEach(r=>{
+    ((U().finance[ym]||{}).rows||[]).forEach(r=>{
       if(r.type!=='수입' || !(r.amt>0)) return;
       const c = classify(r);
       if(c.kind === 'dues'){
@@ -2813,7 +2847,7 @@ function renderDues(){
   // 탈단 단원은 그해 입금이 있거나, 그해까지 단원이었을 때(탈단 연도 ≥ 표 연도)만 보인다.
   const leftShown = NS.left.filter(n=>{
     if(byName[n] || giftBy[n]) return true;
-    const ly = leftYear(leftOf(n, S));
+    const ly = leftYear(leftOf(n));
     return ly !== null && ly >= duesY;
   });
   const names = NS.active.concat(leftShown);
@@ -2826,7 +2860,7 @@ function renderDues(){
     const paid = sum(mine), gift = sum(gifts);
     totalPaid += paid; totalGift += gift;
     const isLeft = !NS.active.includes(name);
-    const months = paid / DUES;
+    const months = paid / DU;
     const stat = months>=12 ? `<span style="color:var(--ok);font-weight:700">완납${months>12?` (+${months-12})`:''}</span>`
       : months>0 ? months+'개월' : isLeft ? '<span style="color:var(--muted)">탈단</span>' : '<span style="color:var(--bad)">미납</span>';
     const detail = mine.map(r=>`${md(r)} ${comma(r.amt)}`)
@@ -2839,7 +2873,7 @@ function renderDues(){
   }).join('');
   const giftAll = totalGift + sum(giftNoName);
   const foot = `<tr class="total-row"><td class="r">합계</td><td class="r">${comma(totalPaid)}</td>
-    <td class="r" style="color:var(--blue)">${comma(giftAll)}</td><td class="c">${totalPaid/DUES}</td>
+    <td class="r" style="color:var(--blue)">${comma(giftAll)}</td><td class="c">${totalPaid/DU}</td>
     <td colspan="2" style="font-size:12.5px">회비 ${comma(totalPaid)}원 + 빨랑카·후원금 ${comma(giftAll)}원 = <b>${comma(totalPaid+giftAll)}원</b></td></tr>`;
   let extra = '';
   if(giftNoName.length){
@@ -2852,7 +2886,7 @@ function renderDues(){
   }
   if(unmatched.length){
     const txt = unmatched.map(r=>`${md(r)} ${comma(r.amt)}원 ${r.desc}`).join(', ');
-    extra += `<tr><td colspan="6" style="font-size:12px;color:var(--muted)">이름이 확인되지 않은 5,000원 단위 입금 ${unmatched.length}건: ${esc(txt)} — 탈단한 단원이면 단원관리의 '탈단 단원'에 등록하면 그 이름으로 집계됩니다.</td></tr>`;
+    extra += `<tr><td colspan="6" style="font-size:12px;color:var(--muted)">이름이 확인되지 않은 ${comma(DU)}원 단위 입금 ${unmatched.length}건: ${esc(txt)} — 탈단한 단원이면 단원관리의 '탈단 단원'에 등록하면 그 이름으로 집계됩니다.</td></tr>`;
   }
   el.innerHTML = head + body + foot + extra;
   renderDuesCats(classify);
@@ -2951,7 +2985,7 @@ function renderMembers(){
     fb.classList.toggle('btn-p', mbSortMode==='feast');
     jb.classList.toggle('btn-p', mbSortMode==='joined');
   }
-  if(!U().members.length){ tb.innerHTML='<tr><td colspan="9" class="empty">등록된 단원이 없습니다. 출석부 탭에서 명단을 가져오면 이름이 자동 등록됩니다.</td></tr>'; return; }
+  if(!U().members.length){ tb.innerHTML='<tr><td colspan="9" class="empty">등록된 '+UNIT().memberWord+'이 없습니다. 위에서 등록하거나 엑셀로 가져오세요. 출석부에서 추가한 이름도 자동 등록됩니다.</td></tr>'; return; }
   const cell = (i,k,v) => `<td contenteditable onblur="updMember(${i},'${k}',this)">${esc(v)}</td>`;
   const order = U().members.map((m,i)=>i);
   if(mbSortMode==='feast'){
@@ -3059,10 +3093,11 @@ function renderLeft(){
 function importMembersExcel(input){
   const file = input.files[0]; if(!file) return;
   if(!ensureXLSX('mb-status')){ input.value=''; return; }
-  const st = document.getElementById('mb-status');
+  const st = document.getElementById('mb-status'), forUnit = curUnit;
   const rd = new FileReader();
   rd.onload = e => {
     try{
+      if(curUnit !== forUnit) throw new Error('파일을 읽는 동안 단체를 바꿔서 가져오지 않았습니다. 다시 올려 주세요.');
       const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
@@ -3342,16 +3377,18 @@ function renderAttend(){
   const Y = String(attY);
   const A = U().attendance[Y] || {};
   const t = document.getElementById('att-table');
-  if(!U().roster.length){ t.innerHTML='<tr><td class="empty">명단이 없습니다. 위에서 깃허브 명단을 가져오거나 단원을 추가하세요.</td></tr>'; return; }
+  if(!U().roster.length){ t.innerHTML='<tr><td class="empty">명단이 없습니다. 위에서 이름을 추가하거나 '+UNIT().memberWord+' 관리에서 등록하세요.</td></tr>'; return; }
   const ED = U().eventDates[Y] || {};
   const EVENTS = UNIT().events ? [{key:'easter', label:'부활'}, {key:'christmas', label:'성탄'}] : [];   // 부활·성탄 칸은 전례단만
   let head = '<tr><th class="att-name">이름</th>';
   for(let m=1;m<=12;m++){
     const f = UNIT().dayFn, t4 = f ? f(attY,m) : null;
     // 정해진 모임 날이 없는 단체는 그 달 회의록에 적은 날짜를 보여 준다
-    const rd = !t4 && U().meetings[attY+'-'+String(m).padStart(2,'0')] ? U().meetings[attY+'-'+String(m).padStart(2,'0')].date : '';
-    const dd = t4 ? t4.getDate()+'일' : (rd ? Number(rd.slice(8,10))+'일' : '');
-    head += `<th class="c" title="${t4 ? fmtDate(t4) : (rd || '')}">${m}월<br><span style="font-weight:400;font-size:11px">${dd}</span></th>`;
+    const aym = attY+'-'+String(m).padStart(2,'0');
+    const mr = UNIT().panel ? grp(UNIT().panel).meetings[aym] : (t4 ? null : U().meetings[aym]);
+    const rd = (mr && mr.date) || '';
+    const dd = rd ? (rd.slice(0,7)===aym ? '' : Number(rd.slice(5,7))+'/')+Number(rd.slice(8,10))+'일' : t4 ? t4.getDate()+'일' : '';
+    head += `<th class="c" title="${rd || (t4 ? fmtDate(t4) : '')}">${m}월<br><span style="font-weight:400;font-size:11px">${dd}</span></th>`;
   }
   EVENTS.forEach(ev=>{
     const dv = ED[ev.key] || '';
@@ -3858,10 +3895,10 @@ function hwpTidy(t){
 // 회의록 자리별(전례단 'liturgy' / 단체 키) 정보: 기록·작성칸·상태 칸·기본 날짜·다시 그리기
 function meetScope(scope){
   if(scope === 'liturgy') return {
-    label:UNIT().label, st:'meet-file-status', ymId:'meet-ym', editorId:'meet-content',
-    get: ym => U().meetings[ym], set: (ym, r) => { U().meetings[ym] = r; },
+    label:MUNIT().label, st:'meet-file-status', ymId:'meet-ym', editorId:'meet-content',
+    get: ym => MU().meetings[ym], set: (ym, r) => { MU().meetings[ym] = r; },
     files: ym => meetFiles(ym),
-    base: ym => ({ date: unitDate(ym), place: UNIT().place, count:'' }),
+    base: ym => ({ date: unitDate(ym), place: MUNIT().place, count:'' }),
     redraw: same => { renderMeetings(); renderMeetFiles(); if(same) loadMeetingForm(); }
   };
   const G = GROUPS[scope];
@@ -4029,7 +4066,7 @@ function calRegular(ym){
     out.push({ date: (rec && rec.date) || fmtDate(GROUPS[k].fn(p[0],p[1])), group:k, title:GROUPS[k].label+' 정기회의' });
   });
   // 정해진 모임 날이 없는 단체(9-2구역 등)는 회의록에 날짜를 적은 달만 보여 준다
-  Object.keys(UNITS).filter(k=>k!=='liturgy').forEach(k=>{
+  Object.keys(UNITS).filter(k=>k!=='liturgy' && !UNITS[k].panel).forEach(k=>{
     const rec = ((S.units||{})[k] && S.units[k].meetings || {})[ym];
     if(rec && rec.date) out.push({ date: rec.date, group: CAL_GROUPS[k] ? k : 'etc', title: UNITS[k].label+' '+UNITS[k].meetTitle });
   });
@@ -4531,8 +4568,11 @@ function mergeWithRemote(remote){
     if(mCanon(lg.files)!==mCanon(mg.files) || mCanon(lg.photos)!==mCanon(mg.photos)) kept.push(label+' 자료·사진');
   });
   const LABEL = { suggestions:'건의사항', finance:'회비 내역', members:'단원 명부', leftMembers:'탈단 단원', attendance:'출석부',
-    roster:'출석부 명단', eventDates:'부활·성탄 날짜', units:'9-2구역 자료', schedLearn:'전례표 이름 읽기 기록', advances:'선지출', events:'일정 달력', evDel:'일정 삭제 기록', gcal:'구글 캘린더 설정' };
+    roster:'출석부 명단', eventDates:'부활·성탄 날짜', schedLearn:'전례표 이름 읽기 기록', advances:'선지출', events:'일정 달력', evDel:'일정 삭제 기록', gcal:'구글 캘린더 설정' };
   Object.keys(LABEL).forEach(k=>{ if(mCanon(local[k])!==mCanon(merged[k])) kept.push(LABEL[k]); });
+  Object.keys(Object.assign({}, local.units, merged.units)).forEach(k=>{
+    if(mCanon((local.units||{})[k])!==mCanon((merged.units||{})[k])) kept.push(((UNITS[k]||{}).label || k)+(UNITS[k] && UNITS[k].panel ? ' 회비·명부·출석부' : ' 자료'));
+  });
   return { merged, kept };
 }
 
@@ -4682,7 +4722,7 @@ function unsavedForms(){
   const out = [];
   const same = (id, rec) => { const el = document.getElementById(id); if(!el) return true; const t = rteGet(id).content; return !t.trim() || sameText(t, rec && rec.content); };
   const ym = (document.getElementById('meet-ym')||{}).value;
-  if(ym && !same('meet-content', U().meetings[ym])) out.push('전례단 회의록 작성칸');
+  if(ym && !same('meet-content', MU().meetings[ym])) out.push(MUNIT().label+' 회의록 작성칸');
   GROUP_KEYS.forEach(k=>{ const gy = (document.getElementById(k+'-ym')||{}).value; if(gy && !same(k+'-content', grp(k).meetings[gy])) out.push(GROUPS[k].label+' 회의록 작성칸'); });
   return out;
 }
