@@ -358,7 +358,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <details class="no-print" style="margin-top:8px"><summary style="cursor:pointer;font-size:13.5px;color:var(--wine)">📋 읽은 시간표를 표로 보기</summary><div id="sched-grid"></div></details>
     <p class="hint no-print">전례표 이미지를 올리면 그 달 회의록의 사진으로 저장하고, 이미지에서 <b>날짜·시간·해설·독서 이름</b>을 자동으로 읽습니다(단원 명부의 이름과 맞춰 봄).
       읽은 결과를 확인하고 <b>[저장]</b>하면 이미지 속 이름을 눌러 그 사람의 일정을 고르고 캘린더에 넣을 수 있습니다.
-      파일 이름이 <b>2612</b>처럼 연·월이면 그 달(2026년 12월)에 자동으로 들어갑니다. 처음 읽을 때 글자 인식 도구(약 5MB)를 내려받느라 조금 걸립니다.</p>
+      파일 이름이 <b>2612</b>처럼 연·월이면 그 달(2026년 12월)에 자동으로 들어갑니다. 처음 읽을 때 글자 인식 도구(약 26MB)를 내려받느라 조금 걸립니다.</p>
   </div>
   <div class="card">
     <h2>📚 지난 회의록</h2>
@@ -1125,13 +1125,14 @@ function meetDocxBlob(scope, list, title, pageEach){
      { imgId, imgW, imgH, src, importedAt,
        days:{ "YYYY-MM-DD":[ {id, time, note, haesul, dok1, dok2(null=2독서 없음), extraDoks[]} ] },
        boxes:[ {sid(슬롯 id), role:'haesul'|'dok1'|'dok2', x,y,w,h(이미지 픽셀)} ] }   ← 이미지 위 이름 누르기 자리
-   글자 읽기 순서: ① 표의 선(가로·세로)을 찾아 주(週)·요일 칸을 나누고, 칸 안의 선으로 미사별 블록을 나눈다
-                  ② 블록마다 4배로 키워 흑백으로 만든 뒤 Tesseract(한국어)로 두 번 읽는다(그냥 / 명부 글자만 허용)
-                  ③ 이름은 단원 명부의 이름과 자모 단위로 견주어 가장 가까운 이름을 고르고, 애매하면 '확인 필요'로 표시
-                  ④ 모든 이름을 그 자리만 잘라 6배·8배로 한 번 더 읽어 맞춰 보고, 어긋나거나 칸의 이름 수가 모자라거나
-                     같은 이름이 겹치거나 전에 사람이 고친 적 있는 이름이면 노란 칸(확인 필요)으로 남긴다
+   글자 읽기 순서: ① 표의 선을 찾아 표만 반듯하게 펴고(기울거나 비스듬한 사진도), 주(週)·요일 칸과 미사별 블록을 나눈다 (schedTable)
+                  ② 블록 안을 글자 줄로 나눠(schedRows) PaddleOCR 한국어 모델로 줄마다 두 번 읽는다 (ocr/ppocr-worker.js)
+                  ③ 명부의 이름마다 '그림이 그 이름일 확률'을 견주어 고르고, 둘째 후보와 차이가 작으면 노란 칸(확인 필요)으로 남긴다.
+                     또렷한데 명부에 없는 이름은 억지로 맞추지 않고 읽은 그대로 노란 칸에 둔다
+                  ④ 칸의 이름 수가 모자라거나 같은 이름이 겹치거나 전에 사람이 고친 적 있는 이름이면 노란 칸으로
                   ⑤ 확인 표에서 고친 것(잘못 읽은 이름→바른 이름, 명부에 없던 이름)은 S.schedLearn 에 모아 다음 달 읽기에 쓴다
-   글자 인식 도구(tesseract.js)는 처음 읽을 때만 jsDelivr 에서 받는다(버전 고정, 본체는 SRI 해시 확인). */
+   PaddleOCR 을 쓸 수 없으면(내려받기 실패·오래된 브라우저) 예전처럼 Tesseract 로 읽는다 (schedReadTess, schedVerifyNames).
+   글자 인식 도구는 처음 읽을 때만 jsDelivr 에서 받는다(버전 고정, PaddleOCR 파일은 모두 SHA-256 확인, tesseract.js 본체는 SRI 확인). */
 let schedYM = ymNow(), schedSelName = '', schedList = [], schedDraft = null;
 const OCR_JS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const OCR_SRI = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
@@ -1204,11 +1205,11 @@ function ocrTimeInfo(t){
   return { exact:'', cands: bd <= 2 ? cands : [], dist: bd };
 }
 function ocrNormTime(t){ const i = ocrTimeInfo(t); return i.exact || i.cands[0] || ''; }
-function ocrNormNote(t){
+function ocrNormNote(t, clear){   // clear: 또렷하게 읽은 글자 → 많이 다른 말로는 바꾸지 않는다
   const raw = String(t||'').replace(/[^가-힣]/g,''); if(!raw) return '';
   let best = '', bs = 0; const jr = hjJamo(raw);
   SCHED_NOTES.forEach(n=>{ const jn = hjJamo(n); const sc = 1 - lev(jr, jn)/Math.max(jr.length, jn.length); if(sc > bs){ bs = sc; best = n; } });
-  return '(' + (bs >= 0.5 ? best : raw) + ')';
+  return '(' + (bs >= (clear ? 0.75 : 0.5) ? best : raw) + ')';
 }
 
 /* ── 표 구조 찾기 ── */
@@ -1226,7 +1227,7 @@ function schedFindGrid(ctx, W, H){
   for(let x=0; x<W; x++) if(runV(x, 0, H) > H*0.5) vs.push(x);
   for(let y=0; y<H; y++) if(runH(y, 0, W) > W*0.5) hs.push(y);
   const cols = group(vs), rows = group(hs);
-  if(cols.length !== 8) throw new Error('표의 요일 칸을 찾지 못했습니다 (세로선 '+cols.length+'개). 표 전체가 반듯하게 나온 이미지인지 확인해 주세요.');
+  if(cols.length !== 8) throw new Error('표의 요일 칸을 찾지 못했습니다 (세로선 '+cols.length+'개). 표의 네 모서리가 모두 보이는 이미지인지 확인해 주세요.');
   // 가로선 사이 띠 중 회색 띠(요일·날짜 줄)를 빼면 주(週)별 칸이 남는다
   const weeks = [];
   for(let i=0; i<rows.length-1; i++){
@@ -1252,6 +1253,204 @@ function schedFindGrid(ctx, W, H){
   });
   return { cols, weeks, blocks };
 }
+/* ── 표 찾기 (새 방식): 조금 뭉개지거나(카톡으로 받은 그림) 기울거나 비스듬히 찍은 사진도 읽도록 ──
+   ① 둘레보다 어두운 점만 골라 이어진 덩어리 가운데 가장 큰 것(표의 선)을 찾고 ② 네 변에 곧은 선을 맞춰 모서리를 구한 뒤
+   ③ 표만 반듯하게 펴고 ④ 가로선 사이의 높은 띠를 주(週), 그 위 낮은 띠(날짜 줄)를 지나는 세로선을 요일 칸으로 본다. */
+function schedMask(id){   // 둘레 평균보다 15% 넘게 어두우면 1 (사진의 그늘에도 견디게)
+  const { data:d, width:W, height:H } = id, g = new Float32Array(W*H), I = new Float64Array((W+1)*(H+1)), m = new Uint8Array(W*H);
+  for(let p=0; p<W*H; p++) g[p] = 0.299*d[p*4]+0.587*d[p*4+1]+0.114*d[p*4+2];
+  for(let y=0; y<H; y++){ let s = 0; for(let x=0; x<W; x++){ s += g[y*W+x]; I[(y+1)*(W+1)+x+1] = I[y*(W+1)+x+1] + s; } }
+  const r = Math.max(10, Math.round(Math.min(W,H)/30));
+  for(let y=0; y<H; y++){ const a = Math.max(0,y-r), b = Math.min(H,y+r+1); for(let x=0; x<W; x++){ const c = Math.max(0,x-r), e = Math.min(W,x+r+1);
+    const mean = (I[b*(W+1)+e]-I[a*(W+1)+e]-I[b*(W+1)+c]+I[a*(W+1)+c])/((b-a)*(e-c)); m[y*W+x] = g[y*W+x] < mean*0.85 ? 1 : 0; } }
+  return m;
+}
+function schedFitLine(pts, tol){   // 벗어난 점은 버리고 곧은 선 v = a·u + b 를 맞춘다. pts: [u, v]
+  if(pts.length < 8) return null;
+  let best = null, bn = 0; const n = pts.length;
+  for(let i=0; i<n; i+=Math.max(1, Math.floor(n/24))) for(let j=i+Math.floor(n/4); j<n; j+=Math.max(1, Math.floor(n/24))){
+    const du = pts[j][0]-pts[i][0]; if(!du) continue; const a = (pts[j][1]-pts[i][1])/du, b = pts[i][1]-a*pts[i][0];
+    let c = 0; for(const p of pts) if(Math.abs(a*p[0]+b-p[1]) <= tol) c++;
+    if(c > bn){ bn = c; best = [a,b]; }
+  }
+  if(!best || bn < n*0.4) return null;
+  const ok = pts.filter(p=>Math.abs(best[0]*p[0]+best[1]-p[1]) <= tol), k = ok.length;
+  let su=0, sv=0, suu=0, suv=0; ok.forEach(([u,v])=>{ su+=u; sv+=v; suu+=u*u; suv+=u*v; });
+  const D = k*suu-su*su; if(!D) return best; const a = (k*suv-su*sv)/D; return [a, (sv-a*su)/k];
+}
+// 표의 선 덩어리(큰 것부터 셋까지)의 네 모서리 [왼위, 오위, 오아래, 왼아래]
+function schedQuads(mask, W, H){
+  const lab = new Int32Array(W*H), stack = new Int32Array(W*H), comps = []; let nl = 0;
+  for(let s=0; s<W*H; s++){
+    if(!mask[s] || lab[s]) continue;
+    nl++; let sp = 0; stack[sp++] = s; lab[s] = nl; let ax=W, ay=H, bx=-1, by=-1, n=0;
+    while(sp){ const p = stack[--sp], x = p%W, y = (p-x)/W; n++; if(x<ax)ax=x; if(x>bx)bx=x; if(y<ay)ay=y; if(y>by)by=y;
+      for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++){ const X=x+dx, Y=y+dy; if(X<0||Y<0||X>=W||Y>=H) continue; const q = Y*W+X; if(mask[q] && !lab[q]){ lab[q] = nl; stack[sp++] = q; } } }
+    if((bx-ax) > W*0.4 && (by-ay) > H*0.3) comps.push({ l:nl, ax, ay, bx, by, area:(bx-ax)*(by-ay) });
+  }
+  const tol = Math.max(1.2, W/500), out = [];
+  comps.sort((p,q)=>q.area-p.area).slice(0,3).forEach(c=>{
+    const T=[], B=[], L=[], R=[];
+    for(let x=c.ax; x<=c.bx; x++){ let a=-1, b=-1; for(let y=c.ay; y<=c.by; y++) if(lab[y*W+x]===c.l){ a = y; break; } for(let y=c.by; y>=c.ay; y--) if(lab[y*W+x]===c.l){ b = y; break; } if(a>=0){ T.push([x,a]); B.push([x,b]); } }
+    for(let y=c.ay; y<=c.by; y++){ let a=-1, b=-1; for(let x=c.ax; x<=c.bx; x++) if(lab[y*W+x]===c.l){ a = x; break; } for(let x=c.bx; x>=c.ax; x--) if(lab[y*W+x]===c.l){ b = x; break; } if(a>=0){ L.push([y,a]); R.push([y,b]); } }
+    const [t,b,l,r] = [T,B,L,R].map(p=>schedFitLine(p, tol)); if(!t||!b||!l||!r) return;
+    const X = (h, v) => { const y = (h[0]*v[1]+h[1])/(1-h[0]*v[0]); return [v[0]*y+v[1], y]; };   // y=h0·x+h1 과 x=v0·y+v1 이 만나는 곳
+    out.push([X(t,l), X(t,r), X(b,r), X(b,l)]);
+  });
+  return out;
+}
+function schedHomog(from, to){   // from 네 점 → to 네 점 (8원 1차 방정식)
+  const A = []; from.forEach(([x,y],i)=>{ const [u,v] = to[i]; A.push([x,y,1,0,0,0,-u*x,-u*y,u], [0,0,0,x,y,1,-v*x,-v*y,v]); });
+  for(let i=0; i<8; i++){ let p = i; for(let j=i+1; j<8; j++) if(Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j; [A[i],A[p]] = [A[p],A[i]]; const d = A[i][i]||1e-12; for(let k=i; k<9; k++) A[i][k] /= d; for(let j=0; j<8; j++) if(j!==i){ const f = A[j][i]; if(f) for(let k=i; k<9; k++) A[j][k] -= f*A[i][k]; } }
+  const h = A.map(r=>r[8]); return (x,y) => { const w = h[6]*x+h[7]*y+1; return [(h[0]*x+h[1]*y+h[2])/w, (h[3]*x+h[4]*y+h[5])/w]; };
+}
+// 이미지에서 표만 반듯하게 펴 낸다 → { c(캔버스), toSrc(x,y): 원래 이미지 좌표 } 후보들
+function schedRectify(x0, W, H){
+  const f = Math.min(1, 1800/Math.max(W,H)); let id, w = W, h = H;
+  if(f < 1){ w = Math.round(W*f); h = Math.round(H*f); const s = document.createElement('canvas'); s.width = w; s.height = h; const sx = s.getContext('2d', {willReadFrequently:true}); sx.imageSmoothingQuality = 'high'; sx.drawImage(x0.canvas, 0, 0, w, h); id = sx.getImageData(0,0,w,h); }
+  else id = x0.getImageData(0,0,W,H);
+  const src = x0.getImageData(0,0,W,H), out = [];
+  schedQuads(schedMask(id), w, h).forEach(q0=>{
+    const q = q0.map(([x,y])=>[x*W/w, y*H/h]), len = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+    const tw = (len(q[0],q[1])+len(q[3],q[2]))/2, th = (len(q[0],q[3])+len(q[1],q[2]))/2; if(tw < 200 || th < 200) return;
+    const mg = 6, tol = 1.2/f;
+    const straight = Math.abs(q[0][0]-q[3][0])<tol && Math.abs(q[1][0]-q[2][0])<tol && Math.abs(q[0][1]-q[1][1])<tol && Math.abs(q[3][1]-q[2][1])<tol;
+    const c = document.createElement('canvas');
+    if(straight && Math.max(tw,th) <= 2600){   // 이미 반듯하면 점 하나 바꾸지 않고 잘라만 낸다
+      const ox = Math.max(0, Math.floor(Math.min(q[0][0],q[3][0]))-mg), oy = Math.max(0, Math.floor(Math.min(q[0][1],q[1][1]))-mg);
+      c.width = Math.min(W, Math.ceil(Math.max(q[1][0],q[2][0]))+mg)-ox; c.height = Math.min(H, Math.ceil(Math.max(q[2][1],q[3][1]))+mg)-oy;
+      c.getContext('2d', {willReadFrequently:true}).drawImage(x0.canvas, -ox, -oy);
+      out.push({ c, toSrc:(x,y)=>[x+ox, y+oy] }); return;
+    }
+    const k = Math.min(1, 2600/Math.max(tw,th)), dw = Math.round(tw*k)+mg*2, dh = Math.round(th*k)+mg*2;
+    const to = schedHomog([[mg,mg],[dw-mg,mg],[dw-mg,dh-mg],[mg,dh-mg]], q);
+    c.width = dw; c.height = dh; const cx = c.getContext('2d', {willReadFrequently:true}), o = cx.createImageData(dw, dh), D = src.data;
+    for(let y=0; y<dh; y++) for(let x=0; x<dw; x++){
+      const [sx,sy] = to(x+0.5, y+0.5), X = sx-0.5, Y = sy-0.5, i = (y*dw+x)*4; o.data[i+3] = 255;
+      if(X<0 || Y<0 || X>=W-1 || Y>=H-1){ o.data[i]=o.data[i+1]=o.data[i+2]=255; continue; }
+      const a = Math.floor(X), b = Math.floor(Y), u = X-a, v = Y-b, p = (b*W+a)*4, r = p+W*4;
+      for(let n=0; n<3; n++) o.data[i+n] = (D[p+n]*(1-u)+D[p+4+n]*u)*(1-v)+(D[r+n]*(1-u)+D[r+4+n]*u)*v;
+    }
+    cx.putImageData(o, 0, 0); out.push({ c, toSrc:to });
+  });
+  return out;
+}
+function schedTurn(f, q){   // 90°씩 q 번 돌린 그림 (옆으로 찍은 사진)
+  if(!q) return f; const { c, toSrc } = f, w = c.width, h = c.height, n = document.createElement('canvas'); n.width = q%2 ? h : w; n.height = q%2 ? w : h;
+  const x = n.getContext('2d', {willReadFrequently:true}); x.translate(n.width/2, n.height/2); x.rotate(q*Math.PI/2); x.drawImage(c, -w/2, -h/2);
+  return { c:n, toSrc:(X,Y)=> toSrc(...(q===1 ? [Y, h-X] : q===2 ? [w-X, h-Y] : [w-Y, X])) };
+}
+// 반듯하게 편 표에서 주·요일·미사 칸 나누기. 표가 아니면 null
+function schedGrid2(c){
+  const W = c.width, H = c.height, m = schedMask(c.getContext('2d', {willReadFrequently:true}).getImageData(0,0,W,H)), t = Math.max(1, Math.round(W/600));
+  const covH = (y, xa, xb) => { let n = 0; for(let x=xa; x<xb; x++){ for(let d=-t; d<=t; d++){ const Y = y+d; if(Y>=0 && Y<H && m[Y*W+x]){ n++; break; } } } return n/(xb-xa); };
+  const covV = (x, ya, yb) => { let n = 0; for(let y=ya; y<yb; y++){ for(let d=-t; d<=t; d++){ const X = x+d; if(X>=0 && X<W && m[y*W+X]){ n++; break; } } } return n/(yb-ya); };
+  // 이어진 자리마다 가장 진한 곳 하나 (두께를 넉넉히 본 탓에 옆 줄까지 겹쳐 잡히므로)
+  const peaks = (a, b, fn, th) => { const out = []; let g = null; for(let v=a; v<b; v++){ const s = fn(v); if(s >= th){ if(!g) g = []; g.push([v,s]); } else if(g){ out.push(g); g = null; } } if(g) out.push(g);
+    return out.map(l=>{ const mx = Math.max(...l.map(p=>p[1])), z = l.filter(p=>p[1] >= mx-0.02); return Math.round((z[0][0]+z[z.length-1][0])/2); }); };
+  const rows = peaks(0, H, y=>covH(y, 8, W-8), 0.8); if(rows.length < 9) return null;
+  const st = []; for(let i=0; i<rows.length-1; i++) st.push([rows[i], rows[i+1]]);
+  const mx = Math.max(...st.map(s=>s[1]-s[0])), tall = s => s[1]-s[0] > mx*0.5, weeks = st.filter(tall), low = st.filter(s=>!tall(s) && s[1]-s[0] > 5);
+  if(weeks.length < 4 || weeks.length > 6 || low.length < weeks.length || tall(st[0]) || !tall(st[st.length-1])) return null;
+  const hl = low.reduce((n,s)=>n+s[1]-s[0], 0);
+  const cols = peaks(0, W, x=>low.reduce((n,s)=>n+covV(x, s[0], s[1])*(s[1]-s[0]), 0)/hl, 0.8); if(cols.length !== 8) return null;
+  const blocks = [], e = t+1;
+  weeks.forEach(([ya,yb], wi)=>{ for(let ci=0; ci<7; ci++){
+    const xa = cols[ci], xb = cols[ci+1], in4 = e*3;
+    const vline = x => { const v = covV(x, ya+e, yb-e); return v >= 0.8 && Math.min(1, Math.max(covV(x-t*2-3, ya+e, yb-e), covV(x+t*2+3, ya+e, yb-e))) < 0.45 ? v : 0; };   // 양옆이 비어 있어야 선이다 (줄마다 나란한 글자 획과 구별)
+    const xs = [xa, ...peaks(xa+in4, xb-in4, vline, 0.8), xb], ys = [ya, ...peaks(ya+in4, yb-in4, y=>covH(y, xa+e, xb-e), 0.85), yb];
+    for(let i=0; i<xs.length-1; i++) for(let j=0; j<ys.length-1; j++){ const b = { wi, ci, si:i, sj:j, x:xs[i]+e, y:ys[j]+e, w:xs[i+1]-xs[i]-e*2+1, h:ys[j+1]-ys[j]-e*2+1 }; if(b.w > 15 && b.h > 15) blocks.push(b); }
+  } });
+  return { cols, weeks, blocks };
+}
+function schedTable(x0, W, H){
+  const cand = schedRectify(x0, W, H);
+  for(const q of [0,1,3,2]) for(const f of cand){ const r = schedTurn(f, q), g = schedGrid2(r.c); if(g) return Object.assign(r, g); }
+  const g = schedFindGrid(x0, W, H);   // 새 방식으로 못 찾으면 예전 방식 (못 찾으면 까닭을 알린다)
+  return Object.assign({ c:x0.canvas, toSrc:(x,y)=>[x,y] }, g);
+}
+// 미사 칸(블록) 안을 글자 줄로 나눈다. 표를 반듯하게 폈으므로 가로로 빈 틈에서 자르고, 붙은 줄은 가장 옅은 곳에서 자른다.
+function schedRows(c, blocks){
+  const W = c.width, H = c.height, m = schedMask(c.getContext('2d', {willReadFrequently:true}).getImageData(0,0,W,H)), lo = W/90, hi = W/32;
+  const cells = blocks.map(b=>{
+    const w = b.w, h = b.h, a = new Uint8Array(w*h), lab = new Uint8Array(w*h), st = [];
+    for(let y=0; y<h; y++) for(let x=0; x<w; x++) a[y*w+x] = m[(b.y+y)*W+b.x+x] || 0;
+    // 글자보다 훨씬 큰 덩어리(묵주 그림, 남은 표 선)는 지운다
+    for(let s=0; s<w*h; s++){ if(!a[s] || lab[s]) continue; const pts = [s]; st.length = 0; st.push(s); lab[s] = 1; let x0=w,y0=h,x1=0,y1=0;
+      while(st.length){ const p = st.pop(), x = p%w, y = (p-x)/w; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++){ const X=x+dx, Y=y+dy; if(X<0||Y<0||X>=w||Y>=h) continue; const q=Y*w+X; if(a[q] && !lab[q]){ lab[q]=1; st.push(q); pts.push(q); } } }
+      const cw = x1-x0+1, ch = y1-y0+1, edge = x0<=1 || x1>=w-2 || y0<=1 || y1>=h-2;
+      if((edge && (cw > hi*2.2 || ch > hi*1.6) && Math.min(cw,ch) < lo) || (ch > hi*1.7 && cw > hi*1.7 && pts.length < cw*ch*0.35)) pts.forEach(p=>{ a[p] = 0; }); }
+    const pr = new Float32Array(h); for(let y=0; y<h; y++){ let n = 0; for(let x=0; x<w; x++) n += a[y*w+x]; pr[y] = n; }
+    const top = [...pr].sort((p,q)=>q-p)[Math.floor(h*0.05)] || 0, th = Math.max(0.5, top*0.06), seg = []; let s = -1;
+    for(let y=0; y<=h; y++){ const on = y<h && pr[y] > th; if(on && s<0) s = y; if(!on && s>=0){ seg.push([s,y]); s = -1; } }
+    return { b, a, pr, seg };
+  });
+  const hs = cells.flatMap(o=>o.seg.map(s=>s[1]-s[0])).filter(v=>v>=lo && v<=hi).sort((p,q)=>p-q), lh = hs.length ? hs[Math.floor(hs.length/2)] : W/52;
+  const out = [];
+  cells.forEach(({ b, a, pr, seg }, bi)=>{
+    const cut = [];
+    // 받침·점처럼 떨어진 얇은 조각은 가까운 줄에 붙인다
+    const sg = []; seg.forEach(s=>{ const p = sg[sg.length-1]; if(p && s[0]-p[1] <= lh*0.2 && s[1]-p[0] <= lh*1.25) p[1] = s[1]; else sg.push(s.slice()); });
+    sg.forEach(([y0,y1])=>{ const h = y1-y0; if(h < lh*0.45) return; const k = Math.max(1, Math.round(h/(lh*1.05))); if(k === 1 || h < lh*1.5){ cut.push([y0,y1]); return; }
+      let p = y0; for(let i=1; i<k; i++){ const t = y0+h*i/k, r = lh*0.3; let bv = 1e9, by = Math.round(t); for(let y=Math.max(p+2, Math.round(t-r)); y<=Math.min(y1-2, Math.round(t+r)); y++){ const v = pr[y]+Math.abs(y-t)*0.02; if(v < bv){ bv = v; by = y; } } cut.push([p,by]); p = by; } cut.push([p,y1]); });
+    cut.forEach(([y0,y1])=>{ let x0 = b.w, x1 = -1; for(let y=y0; y<y1; y++) for(let x=0; x<b.w; x++) if(a[y*b.w+x]){ if(x<x0) x0 = x; if(x>x1) x1 = x; } if(x1-x0 < lh*0.6) return;
+      const px = lh*0.3, py = lh*0.1; out.push({ bi, x0:b.x+x0-px, y0:b.y+y0-py, x1:b.x+x1+1+px, y1:b.y+y1+py }); });
+  });
+  return out;
+}
+/* ── PaddleOCR(한국어 PP-OCRv5) 로 읽기 — farm-pro 거래명세표 스캔에 쓴 것과 같은 모델. 일꾼 파일: ocr/ppocr-worker.js ── */
+const PP_VER = '1';   // ocr/ 아래 파일을 고치면 올린다
+async function ppocrOpen(say){
+  if(!window.Worker || !window.WebAssembly) throw new Error('이 브라우저에서는 쓸 수 없습니다');
+  const w = new Worker('ocr/ppocr-worker.js?v='+PP_VER), wait = {}; let n = 0, last = Date.now(), dead = null;
+  const fail = e => { dead = e; Object.keys(wait).forEach(k=>{ wait[k].no(e); delete wait[k]; }); };
+  w.onmessage = ev => { const d = ev.data, q = wait[d.id]; last = Date.now(); if(!q) return; if(d.progress){ q.on(d.progress); return; } delete wait[d.id]; d.ok ? q.ok(d.r) : q.no(new Error(d.err)); };
+  w.onerror = ev => { ev.preventDefault && ev.preventDefault(); fail(new Error(ev.message || '일꾼 파일을 불러오지 못했습니다')); };
+  // 45초 동안 아무 소식이 없으면 멈춘 것으로 보고 그만둔다 (예전 방식으로 읽게)
+  const tm = setInterval(()=>{ if(Object.keys(wait).length && Date.now()-last > 45000) fail(new Error('응답이 없습니다')); }, 3000);
+  const close = () => { clearInterval(tm); w.terminate(); };
+  const call = (cmd, o, on) => new Promise((ok, no)=>{ if(dead){ no(dead); return; } const id = ++n; last = Date.now(); wait[id] = { ok, no, on: on || (()=>{}) }; w.postMessage(Object.assign({ id, cmd }, o)); });
+  try{
+    await call('init', { dict: new URL('ocr/korean_dict.txt?v='+PP_VER, location.href).href }, p=>say(p.stage==='download' ? '글자 인식 도구(PaddleOCR)를 받는 중 '+p.pct+'% (처음 한 번만, 약 26MB)' : '글자 인식 도구를 준비하는 중…'));
+  }catch(e){ close(); throw e; }
+  return { read: (img, boxes, names, forms, on) => call('read', { img, boxes, names, forms }, on), close };
+}
+const SCHED_FORMS = (()=>{ const f = { haesul:['해설','해 설'], dok:['독서','독 서'], dok1:['1독서','1독 서'], dok2:['2독서','2독 서'] };
+  SCHED_TIMES.forEach(t=>{ const [h,m] = t.split(':'); f['t'+t] = [+h+':'+m, h+':'+m, +h+'시'+(m==='00' ? '' : m+'분')]; }); return f; })();
+// 읽은 줄 하나가 시간·메모 / '해설·독서' 표시 / 이름 가운데 무엇인지 가리고, 이름이면 얼마나 확실한지 정한다.
+// 점수는 로그 확률이라 차이가 클수록 확실하다. (지어낸 전례표 12장·이름 1,467개 시험: 틀린 이름은 둘째 후보와의 차이가 모두 2.5 아래였다)
+function schedClass(l, r){
+  const t = String(r.text||'').replace(/\s+/g,' ').trim(), han = t.replace(/[^가-힣]/g,''), [fk, fv] = r.form;
+  const [name, nv] = r.top[0] || ['', -99], sv = (r.top[1] || ['', -99])[1], L = { t, bb:l, k:'etc' };
+  const time = ocrTimeInfo(t.replace(/\([^)]*\)?/,''));
+  if(/[()]/.test(t) || time.exact || (fk[0]==='t' && fv > nv && (r.base - fv < 8 || /\d.*\d/.test(t)))){ L.k = 'time'; if(!time.exact && !/[()]/.test(t) && r.base - fv < 6) L.t = fk.slice(1); return L; }
+  if(!han || r.score < 0) return L;
+  if(fk && fk[0]!=='t' && fv > nv && r.base - fv < 12){ L.k = 'label'; L.role = fk; return L; }
+  const far = r.base - nv, gap = nv - sv, same = String(r.text2||'').replace(/[^가-힣]/g,'') === han;
+  L.k = 'name'; L.nm = name; L.top = r.top; L.sure = gap >= (r.top[1] && lev(hjJamo(name), hjJamo(r.top[1][0])) <= 1 ? 4 : 2.5) && far <= 4;   // 획 하나 차이인 이름끼리는 더 엄격하게
+  if(!name || (/^[가-힣]{3}$/.test(han) && ((far > 3 && same && r.score >= 0.9) || (far > 6 && gap < 2.5 && r.score >= 0.7)))){   // 또렷한데 명부의 누구와도 다르다
+    L.sure = false;
+    if(name && lev(hjJamo(han), hjJamo(name)) <= 1) L.why = '글자는 '+jo(han,'으로','로')+' 읽혔는데 명부의 '+jo(name,'으로','로')+' 보았습니다';   // 획 하나 차이면 명부 쪽
+    else { L.nm = han; L.why = '명부에 없는 이름입니다. 이미지와 견주어 보고 맞으면 그대로 저장해 주세요'; }
+  }
+  else if(far > 9){ L.sure = false; L.garbled = true; L.why = '글자가 흐려 알아보기 어렵습니다'; }
+  else if(!L.sure) L.why = far <= 4 ? r.top[1][0]+'일 수도 있습니다' : '글자가 또렷하지 않습니다';
+  return L;
+}
+async function schedReadPaddle(pp, c, blocks, dateOf, roster, say){
+  const img = c.getContext('2d', {willReadFrequently:true}).getImageData(0, 0, c.width, c.height), lines = schedRows(c, blocks);
+  if(!lines.length) return { days:{}, boxes:[], unsure:[], why:{}, hold:[] };
+  const rd = await pp.read(img, lines, roster, SCHED_FORMS, p=>say('이미지 글자 읽는 중 ('+p.n+'/'+p.of+')'));
+  const A = blocks.map(()=>[]); lines.forEach((l,i)=>A[l.bi].push(schedClass(l, rd[i])));
+  const res = schedParse(blocks, A, A, dateOf, roster, 1), uns = new Set(res.unsure), why = res.why;
+  // 전에 사람이 고친 적 있는 이름이고 그림이 고친 이름과도 닮았으면 노란 칸으로 알린다 (저절로 바꾸지는 않는다)
+  const fix = (S.schedLearn||{}).fix || {};
+  Object.entries(res.lineOf).forEach(([key, l])=>{ (l.top||[]).slice(1).forEach(([n, v])=>{ if(l.nm===l.top[0][0] && fix[l.nm+'>'+n] && l.top[0][1]-v < 6){ uns.add(key); why[key] = why[key] || '전에 '+jo(l.nm,'을','를')+' '+jo(n,'으로','로')+' 고친 적이 있습니다. '+l.nm+'인지 '+n+'인지 확인해 주세요'; } }); });
+  const garbled = new Set(Object.entries(res.lineOf).filter(([,l])=>l.garbled).map(([k])=>k.split(':')[0]));
+  schedFlagOdd(res, uns, garbled);
+  return res;
+}
+/* ── Tesseract 로 읽기 (예비) ── */
 function loadTesseract(){
   if(window.Tesseract) return Promise.resolve();
   return new Promise((res, rej)=>{
@@ -1267,20 +1466,32 @@ async function schedOcr(src, ym, say){
   const W = img.naturalWidth, H = img.naturalHeight;
   const c0 = document.createElement('canvas'); c0.width = W; c0.height = H;
   const x0 = c0.getContext('2d', {willReadFrequently:true}); x0.fillStyle = '#fff'; x0.fillRect(0,0,W,H); x0.drawImage(img, 0, 0);
-  const grid = schedFindGrid(x0, W, H);
+  say('표를 찾는 중…'); await new Promise(r=>setTimeout(r, 30));
+  const T = schedTable(x0, W, H);
   const [y, m] = ym.split('-').map(Number);
   const firstDow = new Date(y, m-1, 1).getDay(), last = new Date(y, m, 0).getDate();
   // 달력이 5줄뿐이면 넘친 30·31일은 첫 줄의 빈 칸(앞쪽 요일)에 들어간다 (예: 2027년 1월 31일(일)은 첫 줄 일요일 칸)
-  const nW = grid.weeks.length;
+  const nW = T.weeks.length;
   const dateOf = (wi, ci) => {
     let dn = 1 - firstDow + wi*7 + ci;
     if(dn < 1 && dn + nW*7 <= last) dn += nW*7;
     return (dn>=1 && dn<=last) ? ym+'-'+String(dn).padStart(2,'0') : '';
   };
-  const blocks = grid.blocks.filter(b=>dateOf(b.wi, b.ci));
+  const blocks = T.blocks.filter(b=>dateOf(b.wi, b.ci)), roster = schedRoster(ym);
   say('글자 인식 도구를 준비하는 중…');
+  let res = null, pp = null, note = '';
+  try{ pp = await ppocrOpen(say); res = await schedReadPaddle(pp, T.c, blocks, dateOf, roster, say); }
+  catch(e){ console.warn('PaddleOCR 로 읽지 못해 Tesseract 로 읽습니다:', e); note = '새 글자 인식 도구를 쓰지 못해 예전 방식으로 읽었습니다 ('+(e.message||e)+').'; }
+  finally{ if(pp) pp.close(); }
+  if(!res) res = await schedReadTess(T.c, blocks, dateOf, roster, say);
+  // 이름 자리를 원래 이미지 위 좌표로
+  res.boxes = res.boxes.map(b=>{ const p = [[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(q=>T.toSrc(q[0],q[1])), xs = p.map(q=>q[0]), ys = p.map(q=>q[1]), x = Math.min(...xs), y = Math.min(...ys);
+    return { sid:b.sid, role:b.role, x:Math.round(x), y:Math.round(y), w:Math.round(Math.max(...xs)-x), h:Math.round(Math.max(...ys)-y) }; });
+  delete res.lineOf;
+  return { W, H, note, ...res };
+}
+async function schedReadTess(c0, blocks, dateOf, roster, say){
   await loadTesseract();
-  const roster = schedRoster(ym);
   const wl = [...new Set((roster.join('') + '해설독서' + SCHED_NOTES.join('') + '시분0123456789:()-').split(''))].join('') + ' ';
   const worker = await Tesseract.createWorker('kor', 1, OCR_OPTS);
   const SC = 4, crops = [];
@@ -1312,7 +1523,7 @@ async function schedOcr(src, ym, say){
     const res = schedParse(blocks, passA, passB, dateOf, roster, SC);
     await worker.setParameters({ tessedit_char_whitelist: '' });
     await schedVerifyNames(worker, c0, res, roster, say);
-    return { W, H, ...res };
+    return res;
   } finally { try{ await worker.terminate(); }catch(e){} }
 }
 // 모든 이름을 한 번 더 읽어 맞춰 본다: 이름 줄만 잘라 더 크게(6배·8배), 한 줄 모드로 읽는다.
@@ -1372,6 +1583,11 @@ async function schedVerifyNames(worker, c0, res, roster, say){
     if(hold.has(key)) sure = false;
     if(sure) uns.delete(key); else uns.add(key);
   }
+  schedFlagOdd(res, uns, garbled);
+}
+// 이름 하나하나는 그럴듯해도 미사 칸 전체로 보면 이상한 것을 노란 칸으로 (garbled: 못 알아본 이름이 있는 미사 칸들)
+function schedFlagOdd(res, uns, garbled){
+  const slotById = {}, why = res.why; Object.values(res.days).forEach(l=>l.forEach(s=>slotById[s.id] = s));
   garbled.forEach(sid=>{ const s = slotById[sid]; ['haesul','dok1','dok2'].forEach(k=>{ const kk = sid+':'+k; if(s[k] && !uns.has(kk)){ uns.add(kk); why[kk] = '이 미사 칸의 다른 이름을 알아보기 어려워, 해설·독서 자리가 밀렸을 수 있습니다'; } }); });
   // 한 미사에 같은 사람이 두 번 나오거나 이름이 넷 이상이면 줄을 잘못 읽은 것이다
   Object.values(slotById).forEach(s=>{
@@ -1382,10 +1598,13 @@ async function schedVerifyNames(worker, c0, res, roster, say){
   res.unsure = [...uns];
 }
 // 블록별로 읽은 줄들 → 슬롯(시간·메모·해설·1/2독서) + 이미지 위 이름 자리
+// 줄에 k 가 있으면 PaddleOCR 로 읽어 이미 무엇인지 가린 줄(schedClass)이고, 없으면 Tesseract 로 읽은 글자 그대로다.
 function schedParse(blocks, passA, passB, dateOf, roster, SC){
+  const OFF = SC===1 ? 0 : 20, lineOf = {};
+  const isLab = l => l.k ? l.k==='label' : isLabel(l.t), roleOf = l => l.k ? l.role : roleOfLabel(l.t);
   const isLabel = t => { const r = t.replace(/\s/g,''); return /^(해설|혜설|예설|애설|에설|설|해)$/.test(r) || /^[12]?(독|도)[가-힣ㅅ^]?$/.test(r) || /^[-_|]+$/.test(r); };
   const roleOfLabel = t => { const r = t.replace(/\s/g,''); if(/설|해/.test(r) && !/독/.test(r)) return 'haesul'; if(/^1/.test(r)) return 'dok1'; if(/^2/.test(r)) return 'dok2'; if(/독|도/.test(r)) return 'dok'; return ''; };
-  const nameCands = lines => lines.filter(l=>!/[()]/.test(l.t) && !/\d{2}|\d\s*시/.test(l.t) && !isLabel(l.t))
+  const nameCands = lines => lines.some(l=>l.k) ? lines.filter(l=>l.k==='name').map(l=>({ l, pn:true })) : lines.filter(l=>!/[()]/.test(l.t) && !/\d{2}|\d\s*시/.test(l.t) && !isLabel(l.t))
     .map(l=>({ l, sc: ocrNameScores(l.t, roster) })).filter(x=>x.sc && x.sc.s.length>=1 && Math.max(...Object.values(x.sc.o)) >= 0.45);
   const days = {}, boxes = [], unsure = [], why = {}, posOf = {}, hold = [];   // hold: 크게 다시 읽어도 풀지 않는 노란 칸
   let sidN = 0;
@@ -1399,7 +1618,7 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
   const pickTime = (b, bi) => {
     const i = tinfo[bi]; if(i.exact) return { time: i.exact, sure: true };
     const cnt = seen[b.ci+'|'+b.si+'|'+b.sj] || {};
-    if(!i.cands.length){   // 시간을 전혀 못 읽음 → 다른 주 같은 자리에서 가장 많이 나온 시간으로 채우고 '확인 필요'
+    if(!i.cands.length || ((passA[bi]||[]).some(l=>l.k) && Object.keys(cnt).length)){   // 시간을 전혀 못 읽음 → 다른 주 같은 자리에서 가장 많이 나온 시간으로 채우고 '확인 필요'
       const top = Object.keys(cnt).sort((p,q)=>cnt[q]-cnt[p])[0];
       return { time: top || '', sure: false };
     }
@@ -1414,10 +1633,11 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
     // 시간·메모
     const pt = pickTime(b, bi);
     let time = pt.time, note = '';
-    A.forEach(l=>{ const pm = l.t.match(/\(([^)]*)\)?/); if(pm && !note) note = ocrNormNote(pm[1]); });
+    A.forEach(l=>{ const pm = l.t.match(/\(([^)]*)\)?/); if(pm && !note) note = ocrNormNote(pm[1], !!l.k); });
     // 이름 (두 번 읽은 결과의 점수를 더해 고른다)
-    const na = nameCands(A).filter(x=>x.sc.s.length>=2), nb = nameCands(B);
+    const na = nameCands(A).filter(x=>x.pn || x.sc.s.length>=2), nb = nameCands(B);
     const picks = na.map((x, k)=>{
+      if(x.pn) return { name: x.l.nm, sure: x.l.sure, raw: x.l.t, bb: x.l.bb, line: A.indexOf(x.l), l: x.l };
       const y2 = nb.length===na.length ? nb[k] : null, tot = {};
       roster.forEach(n=>{ tot[n] = x.sc.o[n] + (y2 ? y2.sc.o[n]*(y2.sc.s.length>=2 ? 1 : 0.6) : 0); });
       const srt = roster.slice().sort((p,q)=>tot[q]-tot[p]);
@@ -1427,21 +1647,26 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
     if(!picks.length && !time) return;
     // 역할: 이름 앞의 '해설'·'1독'·'2독'·'독' 표시, '1-이름'·'2-이름' 표기, 없으면 순서대로
     const slot = { id: 's'+(++sidN).toString(36), time, note, haesul:'', dok1:'', dok2:null, extraDoks:[] };
-    const hasDok2 = A.some(l=>/^\s*2\s*(독|도|-)/.test(l.t)) || picks.length >= 3;
+    const hasDok2 = A.some(l=>l.role==='dok2' || /^\s*2\s*(독|도|-)/.test(l.t)) || picks.length >= 3;
     if(hasDok2) slot.dok2 = '';
     picks.forEach(pk=>{
       let role = '';
       const pre = pk.raw.match(/^\s*([12])\s*-/);
       if(pre) role = pre[1]==='1' ? 'dok1' : 'dok2';
-      for(let i=pk.line-1; !role && i>=0; i--){ if(isLabel(A[i].t)){ role = roleOfLabel(A[i].t); break; } if(picks.some(q=>q.line===i)) break; }
+      for(let i=pk.line-1; !role && i>=0; i--){ if(isLab(A[i])){ role = roleOf(A[i]); break; } if(picks.some(q=>q.line===i)) break; }
       if(role==='dok') role = 'dok1';
       if(!role || slot[role]){ role = !slot.haesul ? 'haesul' : !slot.dok1 ? 'dok1' : (hasDok2 && !slot.dok2) ? 'dok2' : ''; }
       if(!role){ slot.extraDoks.push(pk.name); return; }
       slot[role] = pk.name;
       if(!pk.sure) unsure.push(slot.id+':'+role);
-      if(pk.bb) boxes.push({ sid: slot.id, role, x: Math.round(b.x + (pk.bb.x0-20)/SC), y: Math.round(b.y + (pk.bb.y0-20)/SC), w: Math.max(8, Math.round((pk.bb.x1-pk.bb.x0)/SC)), h: Math.max(6, Math.round((pk.bb.y1-pk.bb.y0)/SC)) });
+      if(pk.l){ lineOf[slot.id+':'+role] = pk.l; if(pk.l.why) why[slot.id+':'+role] = pk.l.why; }
+      if(pk.bb) boxes.push({ sid: slot.id, role, x: Math.round((pk.l ? 0 : b.x) + (pk.bb.x0-OFF)/SC), y: Math.round((pk.l ? 0 : b.y) + (pk.bb.y0-OFF)/SC), w: Math.max(8, Math.round((pk.bb.x1-pk.bb.x0)/SC)), h: Math.max(6, Math.round((pk.bb.y1-pk.bb.y0)/SC)) });
     });
     if(!time || !pt.sure) unsure.push(slot.id+':time');
+    // 무엇인지 모를 줄이 남았거나, '해설·독서' 바로 아래에 이름이 없거나, '1독서'만 있고 '2독서'가 없으면 이름을 빠뜨린 것이다
+    const first = A.findIndex(l=>l.k==='label' || l.k==='name');
+    if(first >= 0 && (A.some((l,i)=>i >= first && (l.k==='etc' || (l.k==='time' && !/[()]/.test(l.t)) || (l.k==='label' && (!A[i+1] || A[i+1].k==='label')))) || (A.some(l=>l.k && (l.role==='dok1' || /^\s*1\s*-/.test(l.t))) && !slot.dok2)))
+      ['haesul','dok1','dok2'].forEach(k=>{ if(slot[k]){ const kk = slot.id+':'+k; if(!unsure.includes(kk)) unsure.push(kk); hold.push(kk); why[kk] = why[kk] || '이 미사 칸에 읽지 못한 줄이 있습니다. 빠진 이름이 있는지 이미지와 견주어 주세요'; } });
     (days[ds] = days[ds] || []).push(slot);
     posOf[slot.id] = b.ci+'|'+b.si+'|'+b.sj;
   });
@@ -1459,7 +1684,7 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
     ['haesul','dok1','dok2'].forEach(k=>{ if(s[k]){ const kk = s.id+':'+k; if(!unsure.includes(kk)) unsure.push(kk); hold.push(kk); why[kk] = why[kk] || msg; } });
   });
   Object.values(days).forEach(list=>list.sort((p,q)=>(p.time||'99')<(q.time||'99')?-1:1));
-  return { days, boxes, unsure, why, hold };
+  return { days, boxes, unsure, why, hold, lineOf };
 }
 
 /* ── 올리기·읽기 ── */
@@ -1480,7 +1705,7 @@ async function schedRunOcr(src, ym, imgId){
     if(!n){ schedSay('이미지에서 이름을 찾지 못했습니다. [✏️ 읽은 내용 확인·고치기]에서 직접 넣을 수 있습니다.', 'bad'); schedDraft = { ym, imgId, imgW:r.W, imgH:r.H, days:{}, boxes:[], unsure:[] }; schedEditRender(); return; }
     const ocr = {}; Object.values(r.days).forEach(l=>l.forEach(s=>['haesul','dok1','dok2'].forEach(k=>{ if(s[k]) ocr[s.id+':'+k] = s[k]; })));
     schedDraft = { ym, imgId, imgW: r.W, imgH: r.H, days: r.days, boxes: r.boxes, unsure: r.unsure, why: r.why || {}, ocr };
-    schedSay('✅ '+n+'개를 읽었습니다. 아래에서 확인하고 [저장]을 눌러 주세요'+(r.unsure.length ? ' (노란 칸 '+r.unsure.length+'개는 이미지와 꼭 비교해 주세요)' : ''), 'ok');
+    schedSay('✅ '+n+'개를 읽었습니다. 아래에서 확인하고 [저장]을 눌러 주세요'+(r.unsure.length ? ' (노란 칸 '+r.unsure.length+'개는 이미지와 꼭 비교해 주세요)' : '')+(r.note ? ' — '+r.note : ''), 'ok');
     schedEditRender();
   }catch(e){ schedSay('❌ '+(e.message||e), 'bad'); }
 }
