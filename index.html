@@ -270,6 +270,16 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .sv-tbl small{color:var(--muted);font-size:11px;font-weight:400}
 .sv-bar{display:flex;align-items:center;gap:6px;min-width:96px}
 .sv-bar i{display:block;height:10px;border-radius:0 4px 4px 0;background:#8E2A3C;flex:none}
+.sv-aw{margin:12px 0;padding:14px 16px;border:1px solid var(--gold-l);border-radius:12px;background:#FFFBEA;text-align:center}
+.sv-aw span{display:block;font-size:13px;color:var(--muted)}
+.sv-aw .sv-aw-t{font-size:15px;font-weight:700;color:var(--ink);margin-top:2px}
+.sv-aw b{display:block;font-size:26px;margin:2px 0 4px;color:var(--wine)}
+.sv-aw-now td{background:#FFFBEA!important}
+.sv-aw-p{display:none}
+.sv-tbl td>select{width:auto;padding:4px 6px;font-size:13px}
+.sv-aw-rule{margin-bottom:10px;gap:8px 16px}
+.sv-aw-rule label{font-size:13px;color:var(--muted)}
+.sv-aw-rule select,.sv-aw-do select{width:auto;padding:4px 6px;font-size:13px}
 .sv-h3{font-size:15px;color:var(--wine);margin:16px 0 8px}
 #sv-att{scroll-margin-top:12px}
 @media screen and (max-width:560px){.sv-x .ev{padding:4px 1px 0;line-height:1.15;word-break:break-all;white-space:normal}}
@@ -281,6 +291,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   .sv-bar{min-width:58px}.sv-tbl tr,.sv-kpi,.sv-chart{break-inside:avoid}
   #tab-stats .att-wrap{overflow:visible}
   .sv-att{break-before:page}
+  .sv-aw-p{display:inline}
 }
 #upd-banner{position:sticky;top:0;z-index:60;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;
   background:#F5C451;color:#3a2a00;padding:9px 16px;font-size:13.5px;line-height:1.5;box-shadow:0 2px 6px rgba(0,0,0,.15)}
@@ -5272,7 +5283,10 @@ const svMon = L => {   // ['2027-02','2027-03','2027-05'] → '2~3월·5월'
 const svYm = ym => Number(ym.slice(0,4))+'년 '+Number(ym.slice(5))+'월';
 function svFromSched(ym){
   const rec = schedRec(ym), list = rec ? schedFlatten(rec.days).filter(a=>a.date.startsWith(ym)) : [];
-  return list.length ? Object.assign({ src:'sched' }, svCount(list)) : null;
+  if(!list.length) return null;
+  const o = Object.assign({ src:'sched', lead:{}, read:{}, week:{} }, svCount(list));   // 해설·독서·평일(월~금) 횟수는 봉사상을 고를 때 쓴다
+  list.forEach(a=>{ const k = a.role==='해설' ? 'lead' : 'read', [y,m,d] = a.date.split('-').map(Number), w = new Date(y,m-1,d).getDay(); o[k][a.name] = (o[k][a.name]||0)+1; if(w>0 && w<6) o.week[a.name] = (o.week[a.name]||0)+1; });
+  return o;
 }
 function svCount(list){   // [{date, time, name}] → 한 달 통계
   const o = { n:{}, sun:{}, wed:{} }, days = { sun:new Set(), wed:new Set() };
@@ -5329,7 +5343,7 @@ function renderServe(){
   document.getElementById('sv-title').textContent = !yms.length ? (isAll ? '전체' : Y+'년') : isAll ? svYm(yms[0])+' ~ '+svYm(yms[yms.length-1]) : Y+'년'+(yms.length<12 ? ' ('+yms.length+'개월)' : '');
   document.getElementById('sv-src').textContent = svSrcText(M, cal, yms, isAll);
   if(!yms.length){
-    body.innerHTML = `<div class="card"><p class="empty">${isAll ? '아직 통계 자료가 없습니다.' : Y+'년 자료가 아직 없습니다.'}<br>${isAll || Y<2027 ? '아래에서 해설독서시간표 엑셀을 불러오세요.' : '[회의내용]에서 그 달 전례표를 올려 이름을 확인하고 저장하면 여기에 자동으로 나옵니다.'}</p></div>` + svAttHtml(isAll, Y, []);
+    body.innerHTML = `<div class="card"><p class="empty">${isAll ? '아직 통계 자료가 없습니다.' : Y+'년 자료가 아직 없습니다.'}<br>${isAll || Y<2027 ? '아래에서 해설독서시간표 엑셀을 불러오세요.' : '[회의내용]에서 그 달 전례표를 올려 이름을 확인하고 저장하면 여기에 자동으로 나옵니다.'}</p></div>` + svAwardHtml(M, cal, isAll, Y) + svAttHtml(isAll, Y, []);
     return;
   }
   const L = svPeople(M, yms), tot = yms.reduce((a,ym)=>a+svSum(M[ym].n), 0);
@@ -5338,7 +5352,7 @@ function renderServe(){
   const both = isAll ? [] : yms.filter(ym=>M[prevOf(ym)]);
   const cmp = both.length ? { now:svPeople(M, both), prev:svPeople(M, both.map(prevOf)), part: both.length<12 ? svMon(both)+'끼리' : '' } : null;
   if(cmp){ cmp.a = cmp.prev.reduce((a,p)=>a+p.tot,0); cmp.b = cmp.now.reduce((a,p)=>a+p.tot,0); }
-  body.innerHTML = svKpiHtml(M, yms, L, tot, cmp, Y) + svChartHtml(M, cal, isAll, prevOf, Y) + svMainHtml(M, cal, yms, L, cmp, isAll, prevOf, all, Y)
+  body.innerHTML = svKpiHtml(M, yms, L, tot, cmp, Y) + svAwardHtml(M, cal, isAll, Y) + svChartHtml(M, cal, isAll, prevOf, Y) + svMainHtml(M, cal, yms, L, cmp, isAll, prevOf, all, Y)
     + svTopHtml(M, yms, L) + svSixHtml(M, yms, L) + svFactsHtml(M, yms, L, cmp, isAll, all, Y) + svAttHtml(isAll, Y, L);
 }
 function svSrcText(M, cal, yms, isAll){
@@ -5408,6 +5422,117 @@ function svMainHtml(M, cal, yms, L, cmp, isAll, prevOf, all, Y){
   return `<div class="card"><h2>🏅 단원별 봉사횟수와 순위</h2>
     <div class="att-wrap" style="margin-top:10px"><table class="sv-tbl"><tr><th class="c">순위</th><th class="nm">이름</th>${cols.map(c=>`<th class="r">${isAll ? c+'년' : Number(c.slice(5))+'월'}</th>`).join('')}<th>합계</th>${cmpTh}</tr>${rows}${gone}${foot}</table></div>
     <p class="hint">색이 진할수록 많이 봉사한 ${isAll ? '해' : '달'}입니다. 횟수가 같으면 같은 순위입니다.${cmp && cmp.part ? ' 전년 비교는 두 해 모두 자료가 있는 '+cmp.part+' 견준 것입니다.' : ''}</p></div>`;
+}
+/* ── 이달의 봉사상: 달마다 다른 기준으로 한 명을 고른다 ──
+   봉사 점수 = 봉사 1회 1점, 새벽(일·수 06시) 봉사는 1회 w점. 확정한 달은 자료나 기준이 바뀌어도 그대로 둔다.
+   S.units.liturgy.award = { rule:{w, gap, by:{ 'YYYY-MM':기준 }}, ok:{ 'YYYY-MM':{name, why, by, at} } } */
+const SV_AW_FROM = '2027-01';   // 2027년 1월 회의부터 시상
+const SV_AW_GAP = { year:'한 해 동안', 6:'6개월 동안', 3:'3개월 동안', 0:'넘기지 않음' };   // 이미 받은 분을 다음 순위로 넘기는 기간
+const SV_AW_BY = {   // t: 상 이름, d: 기준 설명, r: 표에 적는 기록
+  total:  { t:'으뜸 봉사상',   d:'그 달 봉사 점수',                 r:p=>svPt(p.v)+'점' },
+  dawn:   { t:'새벽 봉사상',   d:'새벽(06시) 봉사 횟수',            r:p=>'새벽 '+p.v+'회' },
+  steady: { t:'꾸준한 봉사상', d:'최근 3개월 봉사 점수',            r:p=>'3개월 '+svPt(p.v)+'점' },
+  read:   { t:'독서 봉사상',   d:'독서 횟수',                       r:p=>'독서 '+p.v+'회' },
+  week:   { t:'평일 봉사상',   d:'월~금요일 미사 봉사 횟수',        r:p=>'평일 '+p.v+'회' },
+  att:    { t:'모범 출석상',   d:'그해 월례 회의 출석 횟수',        r:p=>'출석 '+p.v+'번' },
+  lead:   { t:'해설 봉사상',   d:'해설 횟수',                       r:p=>'해설 '+p.v+'회' },
+  up:     { t:'열심 봉사상',   d:'지난 3개월 평균보다 늘어난 점수', r:p=>'+'+svPt(p.v)+'점' }
+};
+const SV_AW_PLAN = ['total','dawn','steady','read','week','att','lead','dawn','up','total','steady','att'];   // 1~12월
+function svAwStore(){
+  if(!S.units || typeof S.units !== 'object') S.units = {};
+  const u = S.units.liturgy = S.units.liturgy || {}, a = u.award = u.award || {};
+  a.rule = a.rule || {}; a.ok = a.ok || {}; return a;
+}
+function svAwRule(){ const r = (((S.units||{}).liturgy||{}).award||{}).rule || {}; return { w:Number(r.w) || 2, gap: SV_AW_GAP[r.gap] ? String(r.gap) : 'year', by: r.by || {} }; }
+const svAwPlan = (R, ym) => SV_AW_BY[R.by[ym]] ? R.by[ym] : SV_AW_PLAN[Number(ym.slice(5))-1];
+const svAwNo = ym => Number(ym.slice(0,4))*12 + Number(ym.slice(5));
+const svAwBack = (ym, i) => { const t = svAwNo(ym)-1-i; return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0'); };
+const svPt = v => String(Math.round(v*10)/10);
+function svAward(M){
+  const R = svAwRule(), ok = (((S.units||{}).liturgy||{}).award||{}).ok || {}, now = fmtDate(new Date()).slice(0,7), out = {}, got = {};
+  const add = (n, ym) => (got[n] = got[n] || []).push(ym), num = (ym, k, n) => Number(((M[ym]||{})[k]||{})[n]||0);
+  const six = (ym, n) => num(ym,'sun',n)+num(ym,'wed',n), pt = (ym, n) => num(ym,'n',n)+(R.w-1)*six(ym,n);
+  const L = Object.keys(M).filter(ym=>ym>=SV_AW_FROM).sort();
+  Object.keys(ok).forEach(ym=>{ if(ok[ym] && ok[ym].name) add(ok[ym].name, ym); });
+  L.forEach(ym=>{
+    const y = ym.slice(0,4), last3 = [1,2,3].map(i=>svAwBack(ym,i)).filter(k=>M[k]), rec = (S.attendance||{})[y] || {};
+    const val = {
+      total: n=>pt(ym,n), dawn: n=>six(ym,n), read: n=>num(ym,'read',n), lead: n=>num(ym,'lead',n), week: n=>num(ym,'week',n),
+      steady: n=>[ym, ...last3.filter(k=>svAwNo(ym)-svAwNo(k)<3)].reduce((a,k)=>a+pt(k,n), 0),
+      att: n=>Object.keys(rec[n]||{}).filter(k=>Number(k)>=1 && Number(k)<=Number(ym.slice(5)) && rec[n][k]==='O').length,
+      up: n=>{ const a = last3.reduce((t,k)=>t+pt(k,n), 0)/(last3.length||1); return a ? pt(ym,n)-a : 0; }
+    };
+    const near = n => (got[n]||[]).some(k=>k!==ym && (R.gap==='year' ? k.startsWith(y) || Math.abs(svAwNo(k)-svAwNo(ym))===1 : Math.abs(svAwNo(k)-svAwNo(ym)) < Number(R.gap)));
+    const C = Object.keys(M[ym].n).filter(n=>num(ym,'n',n)>0).map(n=>({ name:n, n:num(ym,'n',n), six:six(ym,n), pt:pt(ym,n), had:(got[n]||[]).filter(k=>k<ym).length,
+      year:L.concat(Object.keys(M).filter(k=>k<SV_AW_FROM)).filter(k=>k<=ym && k.startsWith(y)).reduce((a,k)=>a+num(k,'n',n), 0), near:near(n), left:!!svLeft(n) }));
+    const fix = ok[ym] && ok[ym].name ? ok[ym] : null, plan = fix && SV_AW_BY[fix.by] ? fix.by : svAwPlan(R, ym);
+    const free = C.filter(p=>!p.left && !p.near), pool = free.length ? free : C.filter(p=>!p.left);
+    // 고른 기준의 기록이 없으면(예: 출석부가 비어 있음) 봉사 점수로 뽑는다
+    const by = pool.some(p=>val[plan](p.name)>0) || fix ? plan : 'total';
+    C.forEach(p=>p.v = Math.round(val[by](p.name)*1000)/1000);   // 나눗셈 끝자리 때문에 동점이 갈리지 않게
+    const order = [['v',1],['pt',1,'봉사 점수가 더 높음'],['six',1,'새벽 봉사가 더 많음'],['had',-1,'받은 적이 더 적음'],['year',1,'올해 봉사가 더 많음']];
+    const cmp = (a,b)=>{ for(const [k,s] of order) if(a[k]!==b[k]) return (b[k]-a[k])*s; return a.name.localeCompare(b.name,'ko'); };
+    C.sort(cmp); pool.sort(cmp);
+    const w = pool[0], t = [];
+    if(w){
+      const over = C.slice(0, C.indexOf(w)).filter(p=>p.near && !p.left), same = pool.filter(p=>p.v===w.v);
+      if(by!==plan) t.push(SV_AW_BY[plan].d+' 기록이 없어 봉사 점수로 뽑음');
+      if(over.length) t.push('이미 받은 '+over.slice(0,3).map(p=>p.name).join('·')+(over.length>3 ? ' 외 '+(over.length-3)+'명' : '')+' 다음 순위');
+      if(same.length>1){ const f = order.find(([k])=>pool[0][k]!==pool[1][k]); t.push('같은 기록 '+same.length+'명 중 '+(f ? f[2] : '가나다순')); }
+    }
+    const pick = fix ? C.find(p=>p.name===fix.name) || { name:fix.name, n:0, six:0, pt:0, v:0 } : w;
+    if(!pick) return;
+    if(!fix) add(pick.name, ym);
+    out[ym] = { ym, p:pick, by, plan, why: fix ? fix.why || '직접 고름' : t.join(' · ') || '1위', ok:!!fix, soon: ym>now, C };
+  });
+  return out;
+}
+function svAwardHtml(M, cal, isAll, Y){
+  const y1 = Number(SV_AW_FROM.slice(0,4)), head = `<h2>🏅 이달의 봉사상 <span class="pill">${isAll ? '전체' : Y+'년'}</span></h2>`, A = svAward(M), R = svAwRule();
+  if(!isAll && Y<y1) return fmtDate(new Date()).slice(0,7) >= SV_AW_FROM ? '' : `<div class="card no-print">${head}<p class="empty">${svYm(SV_AW_FROM)} 회의부터 시상합니다. 위에서 [${y1}년]을 누르면 볼 수 있습니다.</p></div>`;
+  const L = cal.filter(ym=>A[ym]), show = isAll ? L : cal, begun = L.filter(ym=>!A[ym].soon), wait = begun.filter(ym=>!A[ym].ok);
+  if(!show.length) return `<div class="card">${head}<p class="empty">${svYm(SV_AW_FROM)} 회의부터 시상합니다.</p></div>`;
+  const opt = (v, t, on) => `<option value="${esc(String(v))}"${on ? ' selected' : ''}>${esc(t)}</option>`;
+  // 크게 보여 줄 달: 이번 달까지 중 가장 최근, 아직 없으면 가장 먼저 올 달
+  const z = L.length ? A[begun.length ? begun[begun.length-1] : L[0]] : null;
+  const rows = show.map(ym=>{ const a = A[ym], p = a && a.p, by = a ? a.by : svAwPlan(R, ym), plan = a ? a.plan : by, name = SV_AW_BY[by].t;
+    const kind = a && a.ok ? esc(name) : `<select class="no-print" aria-label="${svYm(ym)} 선정 기준" onchange="svAwBy('${ym}',this.value)">${Object.keys(SV_AW_BY).map(k=>opt(k, SV_AW_BY[k].t, k===plan)).join('')}</select><span class="sv-aw-p">${esc(name)}</span>`;
+    const first = `<tr${z && z.ym===ym ? ' class="sv-aw-now"' : ''}><td class="nm">${isAll ? svYm(ym) : Number(ym.slice(5))+'월'}</td><td>${kind}</td>`;
+    if(!a) return first+'<td colspan="5"><small>전례표를 저장하면 나옵니다</small></td><td class="no-print"></td></tr>';
+    const pick = `<select aria-label="${svYm(ym)} 봉사상 바꾸기" onchange="svAwOk('${ym}',this.value)"><option value="">다른 분으로</option>${a.C.filter(c=>c.name!==p.name && !c.left).map(c=>opt(c.name, c.name+' '+SV_AW_BY[by].r(c).replace('+-','-')+(c.near ? ' (받음)' : ''))).join('')}</select>`;
+    return first+`<td><b>${esc(p.name)}</b>${svLeft(p.name)}</td><td><b>${esc(SV_AW_BY[by].r(p).replace('+-','-'))}</b></td><td class="r">${p.n}</td><td class="r">${p.six||''}</td><td class="wrap"><small>${esc(a.why)}</small></td>
+      <td class="no-print sv-aw-do">${a.ok ? `<span class="att-O">✔ 확정</span> <button class="btn btn-sm" onclick="svAwUndo('${ym}')">취소</button>` : a.soon ? '<small>예정</small>' : `<button class="btn btn-sm btn-p" onclick="svAwOk('${ym}')">확정</button> ${pick}`}</td></tr>`; }).join('');
+  const cnt = {}; L.forEach(ym=>cnt[A[ym].p.name] = (cnt[A[ym].p.name]||0)+1);
+  const times = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a] || a.localeCompare(b,'ko')).map(n=>n+' '+cnt[n]+'번').join(', ');
+  return `<div class="card">${head}
+    ${z ? `<div class="sv-aw"><span>${svAwDay(z.ym)} 회의 때 시상${z.ok ? '' : z.soon ? ' (예정)' : ' (추천)'}</span><span class="sv-aw-t">${svYm(z.ym)} ${esc(SV_AW_BY[z.by].t)}</span><b>${esc(z.p.name)}</b><span>${esc(SV_AW_BY[z.by].r(z.p).replace('+-','-'))} · 이달 봉사 ${z.p.n}회${z.p.six ? ' (새벽 '+z.p.six+'회)' : ''}</span></div>`
+      : `<p class="hint">${Y===y1 ? svYm(SV_AW_FROM)+' 회의부터 시상합니다. ' : ''}[회의내용]에 그 달 전례표를 저장하면 봉사상을 받을 분이 나옵니다. 달마다의 기준은 아래에서 미리 바꿀 수 있습니다.</p>`}
+    <div class="row no-print sv-aw-rule"><label>새벽 봉사 1회 <select onchange="svAwSet('w',this.value)">${[[1,'1점 (가중치 없음)'],[1.5,'1.5점'],[2,'2점'],[3,'3점']].map(([v,t])=>opt(v,t,R.w===v)).join('')}</select></label>
+      <label>이미 받은 분은 다음 순위로 <select onchange="svAwSet('gap',this.value)">${['year','6','3','0'].map(k=>opt(k,SV_AW_GAP[k],R.gap===k)).join('')}</select></label>
+      ${wait.length>1 ? `<button class="btn btn-sm" onclick="svAwAll()">${wait.length}개월 모두 확정</button>` : ''}</div>
+    <div class="att-wrap"><table class="sv-tbl"><tr><th class="nm">월</th><th>선정 기준</th><th>봉사상</th><th>기록</th><th class="r">봉사</th><th class="r">새벽</th><th>선정 이유</th><th class="no-print">확정</th></tr>${rows}</table></div>
+    ${isAll ? `<p class="hint">받은 횟수: ${esc(times)}</p>` : ''}
+    <p class="hint">${Object.values(SV_AW_BY).map(b=>'<b>'+b.t+'</b> '+b.d).join(' · ')}</p>
+    <p class="hint">봉사 점수는 봉사 1회 1점, 새벽(일요일·수요일 06시) 봉사 1회 ${svPt(R.w)}점입니다. 기록이 같으면 봉사 점수, 새벽 봉사, 받은 적이 적은 분, 그해 봉사 횟수 순서로 고릅니다. ${R.gap==='0' ? '같은 분이 이어서 받을 수도 있습니다.' : '이미 받은 분이 또 1위가 되면 '+SV_AW_GAP[R.gap]+' 다음 순위 분에게 드립니다.'}<span class="no-print"> 확정한 달은 기준이나 자료가 바뀌어도 그대로 남습니다. 예정인 달은 그 달이 되면 확정할 수 있습니다.</span></p></div>`;
+}
+function svAwDay(ym){   // 그 달 회의 날짜: 회의록에 적은 날짜가 있으면 그것, 없으면 넷째 화요일
+  const d = String(((S.meetings||{})[ym]||{}).date || ''), t = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : fmtDate(UNITS.liturgy.dayFn(Number(ym.slice(0,4)), Number(ym.slice(5))));
+  return Number(t.slice(5,7))+'월 '+Number(t.slice(8,10))+'일';
+}
+function svAwSet(k, v){ svAwStore().rule[k] = k==='w' ? Number(v) : v; persist(); renderServe(); }
+function svAwBy(ym, k){ const r = svAwStore().rule; r.by = r.by || {}; if(k===SV_AW_PLAN[Number(ym.slice(5))-1]) delete r.by[ym]; else r.by[ym] = k; persist(); renderServe(); }
+function svAwOk(ym, name){
+  const a = svAward(svData())[ym]; if(!a) return;
+  svAwStore().ok[ym] = { name: name || a.p.name, why: name ? '직접 고름' : a.why, by:a.by, at:fmtDate(new Date()) };
+  persist(); renderServe();
+}
+function svAwUndo(ym){ delete svAwStore().ok[ym]; persist(); renderServe(); }
+function svAwAll(){
+  const A = svAward(svData()), L = Object.keys(A).filter(ym=>!A[ym].ok && !A[ym].soon && (svYear==='all' || ym.startsWith(svYear))).sort();
+  if(!L.length || !confirm(L.map(ym=>svYm(ym)+' '+SV_AW_BY[A[ym].by].t+' '+A[ym].p.name).join('\n')+'\n\n이대로 확정할까요?')) return;
+  L.forEach(ym=>svAwStore().ok[ym] = { name:A[ym].p.name, why:A[ym].why, by:A[ym].by, at:fmtDate(new Date()) });
+  persist(); renderServe();
 }
 function svTopHtml(M, yms, L){
   const cnt = {}; L.forEach(p=>cnt[p.name]=[0,0,0]);
