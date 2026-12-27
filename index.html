@@ -228,6 +228,48 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .sched-pick ul{margin:6px 0 8px 1.2em;columns:2;column-gap:24px;font-size:13.5px}
 @media(max-width:640px){ .sched-pick ul{columns:1} }
 @media print{ .sched-nm{text-decoration:none} .sched-wrap{overflow:visible} .sched{min-width:0} }
+/* 봉사 통계 */
+.sv-years{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.sv-years button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 14px;border-radius:18px;font:inherit;font-size:13.5px;cursor:pointer}
+.sv-years button.on{background:var(--wine);border-color:var(--wine);color:#fff;font-weight:700}
+.sv-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:760px){.sv-kpis{grid-template-columns:repeat(2,1fr)}.sv-kpi b{font-size:17px!important}}
+.sv-kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.sv-kpi span{display:block;font-size:12.5px;color:var(--muted)}
+.sv-kpi b{display:block;font-size:20px;margin:3px 0 2px;line-height:1.3}
+.sv-legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin:4px 0 8px}
+.sv-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sv-plot{position:relative;height:190px;margin:18px 0 0 34px;border-bottom:1px solid #CFC5B4}
+.sv-plot .g{position:absolute;left:0;right:0;border-top:1px solid #EEE7DA}
+.sv-plot .g em{position:absolute;right:100%;margin-right:6px;top:-8px;font-style:normal;font-size:11px;color:var(--muted)}
+.sv-cols{position:absolute;inset:0;display:flex}
+.sv-col{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:center;gap:2px;outline-offset:-2px}
+.sv-col:hover,.sv-col:focus-visible{background:rgba(110,30,43,.06)}
+.sv-col i{position:relative;display:block;flex:0 1 20px;min-width:2px;border-radius:4px 4px 0 0}
+.sv-col i u{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11.5px;font-style:normal;text-decoration:none;color:var(--ink);font-weight:700;padding-bottom:2px}
+.sv-x{display:flex;margin-left:34px;font-size:11.5px;color:var(--muted)}
+.sv-x span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;overflow:visible;padding-top:4px}
+.sv-x b{font-weight:400}
+@media(max-width:560px){.sv-x b{display:none}}
+.sv-now{background:#8E2A3C}.sv-prev{background:#9C9184}
+.sv-tip{position:fixed;z-index:70;pointer-events:none;background:#2B2320;color:#fff;font-size:12.5px;line-height:1.55;padding:7px 10px;border-radius:8px;white-space:pre-line;max-width:240px;display:none}
+.sv-tbl{font-size:13px;font-variant-numeric:tabular-nums}
+.sv-tbl th,.sv-tbl td{padding:5px 7px;white-space:nowrap;vertical-align:middle}
+.sv-tbl th.r,.sv-tbl td.r{text-align:right}
+.sv-tbl .nm{position:sticky;left:0;background:#fff;font-weight:500;z-index:1}
+.sv-tbl th.nm{background:#F6F0E4}.sv-tbl .total-row .nm{background:#FBF4E4}
+.sv-tbl .wrap{white-space:normal;min-width:130px}
+.sv-tbl small{color:var(--muted);font-size:11px;font-weight:400}
+.sv-bar{display:flex;align-items:center;gap:6px;min-width:96px}
+.sv-bar i{display:block;height:10px;border-radius:0 4px 4px 0;background:#8E2A3C;flex:none}
+.sv-facts{list-style:none;display:grid;gap:7px;font-size:14px;line-height:1.6}
+@media print{
+  .sv-plot i,.sv-legend i,.sv-tbl td,.sv-bar i,.sv-kpi{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .sv-kpis{grid-template-columns:repeat(4,1fr);gap:6px}.sv-kpi{padding:6px 8px}.sv-kpi b{font-size:14px}
+  .sv-tbl{font-size:9.5px}.sv-tbl th,.sv-tbl td{padding:2px 3px}.sv-tbl th{font-size:9.5px}.sv-tbl .nm{position:static}.sv-tbl small{font-size:8.5px}
+  .sv-bar{min-width:58px}.sv-tbl tr,.sv-kpi,.sv-chart{break-inside:avoid}
+  #tab-stats .att-wrap{overflow:visible}
+}
 #upd-banner{position:sticky;top:0;z-index:60;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;
   background:#F5C451;color:#3a2a00;padding:9px 16px;font-size:13.5px;line-height:1.5;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .prt-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 10px;font-size:13px}
@@ -264,6 +306,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <button data-tab="finance" onclick="showTab('finance')">회비관리</button>
     <button data-tab="member" onclick="showTab('member')">단원관리</button>
     <button data-tab="attend" onclick="showTab('attend')">출석부</button>
+    <button data-tab="stats" onclick="showTab('stats')">봉사통계</button>
   </nav>
 </header>
 
@@ -580,6 +623,29 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   </div>
 </section>
 
+<!-- ═══════ 봉사통계 (전례단) ═══════ -->
+<section class="tab" id="tab-stats">
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2>📊 해설·독서 봉사 통계 <span class="pill" id="sv-title"></span></h2>
+      <button class="btn btn-sm no-print" onclick="window.print()">🖨 인쇄</button>
+    </div>
+    <div class="sv-years no-print" id="sv-years"></div>
+    <p class="hint" id="sv-src"></p>
+  </div>
+  <div id="sv-body"></div>
+  <div class="card no-print">
+    <h2>📥 지난 자료 불러오기 (엑셀)</h2>
+    <div class="row">
+      <input type="file" id="sv-file" accept=".xlsx,.xls" onchange="svImportFile(this)" style="max-width:100%">
+      <span class="status" id="sv-status"></span>
+    </div>
+    <div id="sv-imp"></div>
+    <p class="hint">해설독서시간표 엑셀의 <b>봉사통계</b>와 <b>수일06시 상세</b> 시트를 읽습니다. 2026년까지는 여기서 불러온 숫자를 쓰고, <b>2027년부터는 [회의내용]에 저장한 전례표</b>에서 자동으로 셉니다(엑셀을 다시 올릴 필요가 없습니다).</p>
+  </div>
+  <div class="sv-tip" id="sv-tip"></div>
+</section>
+
 <!-- ═══════ 사목평의회 / 남성총구역 (같은 틀 — 내용은 JS 가 채운다) ═══════ -->
 <section class="tab" id="tab-pastoral"></section>
 <section class="tab" id="tab-men"></section>
@@ -608,7 +674,7 @@ let S = {
   events: {},        // 일정 달력: { id: {date,start,end,group,title,place,memo,gid,dirty,...} } — 아래 '일정 달력' 참고
   evDel: {},         // 구글에서도 지워야 할 일정 id
   gcal: {},          // 구글 캘린더 동기화 설정 { clientId, calId }
-  units: {},         // 같은 형식의 다른 단체(9-2구역·천사회 등): { 키: {meetings, suggestions, finance, members, leftMembers, attendance, roster, eventDates…} }
+  units: {},         // units.liturgy.serveStats: 전례단 봉사통계. 나머지는 같은 형식의 다른 단체(9-2구역·천사회 등): { 키: {meetings, suggestions, finance, members, leftMembers, attendance, roster, eventDates…} }
   advances: [],      // 선지출(단원이 먼저 낸 돈): [{ id, date, who, desc, amt, paid:'' 또는 지급일 }]
   schedLearn: {},    // 전례표 이름 읽기에서 배운 것: { fix:{'잘못읽은이름>바른이름':횟수}, names:[명부에 없어 직접 쓴 이름] }
   scheds: {}         // 전례표: 시간표 작성기에서 가져온 사본 { "YYYY-MM": {days:{날짜:[슬롯]}, src, toolSavedAt, importedAt} }
@@ -809,7 +875,7 @@ let curCat = 'liturgy', curLitTab = 'meeting';
    panel: 회의내용 탭을 자기 화면(#tab-키, 회의록은 S.groups[키])으로 쓰는 단체. 나머지 탭만 같이 쓴다. */
 const UNITS = {
   liturgy: { label:'전례단',  meetTitle:'정기회의', memberWord:'단원',   place:'마테오방', dayFn: fourthTuesday, dayText:'넷째 화요일',
-             tabs:['meeting','suggest','finance','member','attend'], events:true },
+             tabs:['meeting','suggest','finance','member','attend','stats'], events:true },
   men:     { label:'남성총구역', meetTitle:'정기회의', memberWord:'단원', place:'',       dayFn: firstSunday,   dayText:'첫째 일요일',
              tabs:['meeting','finance','member','attend'], events:false, panel:'men' },
   gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', place:'',        dayFn: null,          dayText:'',
@@ -881,6 +947,7 @@ function showTab(id){
   document.getElementById('tab-'+(id==='meeting' && UNIT().panel ? UNIT().panel : id)).classList.add('on');
   document.querySelectorAll('#main-nav button').forEach(b=>b.classList.toggle('on', b.dataset.tab===id));
   curLitTab = id;
+  if(id === 'stats') renderServe();
 }
 function showCat(cat){
   curCat = cat;
@@ -5158,6 +5225,295 @@ function renderAll(){
   GROUP_KEYS.forEach(k=>{ renderGroup(k); loadGroupForm(k); });
   renderCalendar();
   renderSched();
+  if(curLitTab === 'stats') renderServe();
+}
+
+/* ════════════════════════ 봉사통계 (전례단) ════════════════════════
+   해설·독서에 배정된 횟수를 단원별·월별로 센다(해설+독서 합산). 자료는 두 가지다.
+     - 2026년까지: 해설독서시간표 엑셀에서 불러온 달. S.units.liturgy.serveStats['YYYY-MM']
+         = { n:{이름:횟수}, sun:{이름:횟수}, wed:{이름:횟수}, sunD:날수, wedD:날수 }   (sun·wed = 일·수요일 06시 미사, 날수가 없으면 06시 자료 없음)
+     - 2027년부터: 회의내용에 저장한 전례표(S.scheds)에서 그때그때 센다. 따로 저장하지 않으므로 전례표를 고치면 통계도 바뀐다.
+   S.units.liturgy 에는 이 통계만 둔다(전례단의 다른 자료는 S 맨 위). S.units 안에 있어서 옛 화면이 저장해도 지워지지 않는다. */
+const SV_SCHED_FROM = '2027-01';
+let svYear = null, svImp = null;   // svYear: '2026' 처럼 해 하나, 또는 'all'
+const svStore = () => ((S.units||{}).liturgy||{}).serveStats || {};
+const svSum = o => Object.values(o||{}).reduce((a,v)=>a+Number(v||0), 0);
+const svMon = L => {   // ['2027-02','2027-03','2027-05'] → '2~3월·5월'
+  const out = []; let a = 0, b = 0;
+  const put = () => { if(a) out.push(a===b ? a+'월' : a+'~'+b+'월'); };
+  L.map(ym=>Number(ym.slice(5))).forEach(m=>{ if(a && m===b+1) b = m; else { put(); a = b = m; } });
+  put(); return out.join('·');
+};
+const svYm = ym => Number(ym.slice(0,4))+'년 '+Number(ym.slice(5))+'월';
+function svFromSched(ym){
+  const rec = schedRec(ym), list = rec ? schedFlatten(rec.days).filter(a=>a.date.startsWith(ym)) : [];
+  if(!list.length) return null;
+  const o = { src:'sched', n:{}, sun:{}, wed:{} }, days = { sun:new Set(), wed:new Set() };
+  list.forEach(a=>{
+    o.n[a.name] = (o.n[a.name]||0) + 1;
+    const [y,m,d] = a.date.split('-').map(Number), w = new Date(y,m-1,d).getDay(), k = a.time!=='06:00' ? '' : w===0 ? 'sun' : w===3 ? 'wed' : '';
+    if(k){ o[k][a.name] = (o[k][a.name]||0) + 1; days[k].add(a.date); }
+  });
+  o.sunD = days.sun.size; o.wedD = days.wed.size;
+  return o;
+}
+function svData(){
+  const M = {}, st = svStore();
+  new Set([...Object.keys(st), ...Object.keys(S.scheds||{})]).forEach(ym=>{
+    if(!/^\d{4}-\d{2}$/.test(ym)) return;
+    const x = st[ym] && svSum(st[ym].n) ? Object.assign({ src:'xls' }, st[ym]) : null;
+    const m = ym >= SV_SCHED_FROM ? svFromSched(ym) || x : x || svFromSched(ym);
+    if(m) M[ym] = m;
+  });
+  return M;
+}
+// 여러 달을 합쳐 단원별로 정리한다 (많은 순, 동점은 같은 순위)
+function svPeople(M, yms){
+  const P = {};
+  yms.forEach(ym=>{
+    const m = M[ym]; if(!m) return;
+    Object.keys(m.n).forEach(n=>{ const v = Number(m.n[n]||0); if(!v) return; const p = P[n] = P[n] || { name:n, tot:0, by:{}, sun:0, wed:0 }; p.tot += v; p.by[ym] = v; });
+  });
+  yms.forEach(ym=>['sun','wed'].forEach(k=>Object.keys((M[ym]||{})[k]||{}).forEach(n=>{ if(P[n]) P[n][k] += Number(M[ym][k][n]||0); })));
+  return svRank(Object.values(P), p=>p.tot);
+}
+function svRank(list, f){
+  const L = list.slice().sort((a,b)=> f(b)-f(a) || a.name.localeCompare(b.name,'ko'));
+  L.forEach((p,i)=>{ p.rank = i && f(L[i-1])===f(p) ? L[i-1].rank : i+1; });
+  return L;
+}
+// 한 달의 1·2·3위 (같은 횟수는 같은 순위로 모두)
+function svTop3(m){
+  const v = [...new Set(Object.values(m.n).map(Number))].filter(x=>x>0).sort((a,b)=>b-a).slice(0,3);
+  return v.map(c=>({ c, names:Object.keys(m.n).filter(n=>Number(m.n[n])===c).sort((a,b)=>a.localeCompare(b,'ko')) }));
+}
+function svPick(y){ svYear = y; renderServe(); }
+function renderServe(){
+  const body = document.getElementById('sv-body'); if(!body) return;
+  const M = svData(), all = Object.keys(M).sort(), thisY = new Date().getFullYear();
+  const dataYears = [...new Set(all.map(ym=>ym.slice(0,4)))];
+  const from = Math.min(2025, ...dataYears.map(Number)), to = Math.max(2028, thisY, ...dataYears.map(Number));
+  if(!svYear) svYear = dataYears.includes(String(thisY)) ? String(thisY) : dataYears[dataYears.length-1] || String(thisY);
+  let btn = ''; for(let y=from; y<=to; y++) btn += `<button class="${svYear===String(y)?'on':''}" onclick="svPick('${y}')">${y}년</button>`;
+  document.getElementById('sv-years').innerHTML = btn + `<button class="${svYear==='all'?'on':''}" onclick="svPick('all')">전체</button>`;
+  const isAll = svYear==='all', Y = Number(svYear);
+  const cal = isAll ? all : Array.from({length:12}, (_,i)=>Y+'-'+String(i+1).padStart(2,'0'));
+  const yms = cal.filter(ym=>M[ym]);
+  document.getElementById('sv-title').textContent = !yms.length ? (isAll ? '전체' : Y+'년') : isAll ? svYm(yms[0])+' ~ '+svYm(yms[yms.length-1]) : Y+'년'+(yms.length<12 ? ' ('+yms.length+'개월)' : '');
+  document.getElementById('sv-src').textContent = svSrcText(M, cal, yms, isAll);
+  if(!yms.length){
+    body.innerHTML = `<div class="card"><p class="empty">${isAll ? '아직 통계 자료가 없습니다.' : Y+'년 자료가 아직 없습니다.'}<br>${isAll || Y<2027 ? '아래에서 해설독서시간표 엑셀을 불러오세요.' : '[회의내용]에서 그 달 전례표를 올려 이름을 확인하고 저장하면 여기에 자동으로 나옵니다.'}</p></div>`;
+    return;
+  }
+  const L = svPeople(M, yms), tot = yms.reduce((a,ym)=>a+svSum(M[ym].n), 0);
+  // 전년과는 두 해 모두 자료가 있는 달끼리만 견준다 (한 해가 덜 찼을 때 줄어든 것처럼 보이지 않게)
+  const prevOf = ym => (Number(ym.slice(0,4))-1)+ym.slice(4);
+  const both = isAll ? [] : yms.filter(ym=>M[prevOf(ym)]);
+  const cmp = both.length ? { now:svPeople(M, both), prev:svPeople(M, both.map(prevOf)), part: both.length<12 ? svMon(both)+'끼리' : '' } : null;
+  if(cmp){ cmp.a = cmp.prev.reduce((a,p)=>a+p.tot,0); cmp.b = cmp.now.reduce((a,p)=>a+p.tot,0); }
+  body.innerHTML = svKpiHtml(M, yms, L, tot, cmp, Y) + svChartHtml(M, cal, isAll, prevOf, Y) + svMainHtml(M, cal, yms, L, cmp, isAll, prevOf, all, Y)
+    + svTopHtml(M, yms, L) + svSixHtml(M, yms, L) + svFactsHtml(M, yms, L, cmp, isAll, all, Y);
+}
+function svSrcText(M, cal, yms, isAll){
+  const span = src => { const L = yms.filter(ym=>M[ym].src===src); return L.length ? (isAll ? svYm(L[0])+(L.length>1 ? '~'+svYm(L[L.length-1]) : '') : svMon(L)) : ''; };
+  const x = span('xls'), s = span('sched'), t = ['해설과 독서에 배정된 횟수를 합쳐서 셉니다.'];
+  if(x || s) t.push('자료: '+[x && x+' 엑셀', s && s+' 회의내용의 전례표'].filter(Boolean).join(', ')+'.');
+  const no = isAll ? [] : cal.filter(ym=>!M[ym] && ym >= SV_SCHED_FROM);
+  if(no.length && no.length<12) t.push(svMon(no)+'은 전례표를 저장하면 들어옵니다.');
+  return t.join(' ');
+}
+const svNames = L => L.map(p=>p.name).join(', ');
+const svBest = (L, k) => { const v = Math.max(0, ...L.map(p=>p[k])); return { v, L: v ? L.filter(p=>p[k]===v) : [] }; };
+const svPct = (a, b) => { const r = Math.round((b-a)/a*1000)/10; return (r>0?'+':'')+r+'%'; };
+function svRecord(M, yms){   // 한 달 최고 기록
+  let v = 0, hit = [];
+  yms.forEach(ym=>Object.keys(M[ym].n).forEach(n=>{ const c = Number(M[ym].n[n]); if(c>v){ v = c; hit = []; } if(c===v) hit.push([n, ym]); }));
+  return { v, names:[...new Set(hit.map(h=>h[0]))], hit };
+}
+function svKpiHtml(M, yms, L, tot, cmp, Y){
+  const T = [], tile = (t, v, s) => T.push(`<div class="sv-kpi"><span>${t}</span><b>${esc(v)}</b><span>${esc(s)}</span></div>`);
+  const top = L.filter(p=>p.rank===1), second = L.find(p=>p.rank>1), mt = yms.map(ym=>[ym, svSum(M[ym].n)]), hi = Math.max(...mt.map(x=>x[1])), lo = Math.min(...mt.map(x=>x[1])), rec = svRecord(M, yms);
+  tile('총 봉사횟수', comma(tot)+'회', '월평균 '+(tot/yms.length).toFixed(1)+'회');
+  tile('봉사한 단원', L.length+'명', '한 사람 월평균 '+(tot/L.length/yms.length).toFixed(1)+'회');
+  tile('가장 많이 봉사', svNames(top), top[0].tot+'회'+(second ? ' · 다음 '+second.name+' '+second.tot+'회' : ''));
+  if(cmp) tile('전년 대비'+(cmp.part ? ' ('+cmp.part+')' : ''), svPct(cmp.a, cmp.b), comma(cmp.a)+' → '+comma(cmp.b)+'회');
+  if(yms.length>1) tile('봉사가 많았던 달', mt.filter(x=>x[1]===hi).map(x=>svYm(x[0])).slice(0,2).join(', '), hi+'회 (가장 적은 달 '+lo+'회)');
+  [['wed','수요일'],['sun','일요일']].forEach(([k,t])=>{ const b = svBest(L, k); if(b.v) tile(t+' 06시 최다', svNames(b.L), b.v+'회'); });
+  tile('한 달 최고 기록', rec.v+'회', rec.names.join(', '));
+  return `<div class="sv-kpis">${T.join('')}</div>`;
+}
+function svChartHtml(M, cal, isAll, prevOf, Y){
+  const v = ym => M[ym] ? svSum(M[ym].n) : 0, hasPrev = !isAll && cal.some(ym=>M[prevOf(ym)]);
+  const max = Math.max(...cal.map(v), ...(hasPrev ? cal.map(ym=>v(prevOf(ym))) : [0])), step = [5,10,20,25,50,100,200].find(s=>max/s<=5) || 500, top = Math.ceil(max/step)*step;
+  let grid = ''; for(let g=step; g<=top; g+=step) grid += `<div class="g" style="bottom:${g/top*100}%"><em>${g}</em></div>`;
+  const best = Math.max(...cal.map(v)), firstBest = cal.find(ym=>v(ym)===best);
+  const bar = (ym, cls, lab) => v(ym) ? `<i class="${cls}" style="height:${v(ym)/top*100}%">${lab ? `<u>${v(ym)}</u>` : ''}</i>` : '';
+  const cols = cal.map(ym=>{
+    const p = hasPrev ? prevOf(ym) : '', tip = [svYm(ym)+(M[ym] ? ' '+v(ym)+'회' : ' 자료 없음'), p && M[p] ? svYm(p)+' '+v(p)+'회' : '', M[ym] ? '최다 '+svTop3(M[ym])[0].names.join(', ')+' '+svTop3(M[ym])[0].c+'회' : ''].filter(Boolean).join('\n');
+    return `<div class="sv-col" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">${p ? bar(p,'sv-prev') : ''}${bar(ym,'sv-now',ym===firstBest)}</div>`;
+  }).join('');
+  const x = cal.map(ym=>`<span>${isAll ? (ym.endsWith('-01') ? ym.slice(0,4) : '') : Number(ym.slice(5))+'<b>월</b>'}</span>`).join('');
+  return `<div class="card sv-chart"><h2>📈 월별 봉사횟수</h2>${hasPrev ? `<div class="sv-legend"><span><i class="sv-prev"></i>${Y-1}년</span><span><i class="sv-now"></i>${Y}년</span></div>` : ''}
+    <div class="sv-plot">${grid}<div class="sv-cols">${cols}</div></div><div class="sv-x">${x}</div></div>`;
+}
+const svLeft = n => leftOf(n, S) && !(S.members||[]).some(m=>m.name===n) ? ' <small>(탈단)</small>' : '';
+function svMainHtml(M, cal, yms, L, cmp, isAll, prevOf, all, Y){
+  const cols = isAll ? [...new Set(yms.map(ym=>ym.slice(0,4)))] : cal, inCol = (c, ym) => isAll ? ym.startsWith(c) : ym===c;
+  const val = (p, c) => yms.filter(ym=>inCol(c, ym)).reduce((a,ym)=>a+(p.by[ym]||0), 0), has = c => yms.some(ym=>inCol(c, ym));
+  const maxCell = Math.max(1, ...L.map(p=>Math.max(...cols.map(c=>val(p,c))))), maxTot = L[0].tot;
+  const cell = (p, c) => { const v = val(p, c); return !has(c) ? '<td></td>' : v ? `<td class="r" style="background:rgba(142,42,60,${(0.03+0.32*v/maxCell).toFixed(3)})">${v}</td>` : '<td class="r" style="color:#B9AE9E">0</td>'; };
+  const pn = {}, pp = {}; if(cmp){ cmp.now.forEach(p=>pn[p.name]=p.tot); cmp.prev.forEach(p=>pp[p.name]=p.tot); }
+  const seen = n => all.some(ym=>ym < Y+'-01' && Number(M[ym].n[n]||0) > 0);
+  const diff = (a, b) => { const d = b-a; return d ? (d>0?'▲':'▼')+Math.abs(d)+(a ? ` <small>${svPct(a,b)}</small>` : '') : '0'; };
+  const cmpTd = n => !cmp ? '' : `<td class="r">${pp[n]||0}</td><td class="r">${seen(n) ? diff(pp[n]||0, pn[n]||0) : '<b>신규</b>'}</td>`;
+  const rows = L.map(p=>`<tr><td class="c">${p.rank}</td><td class="nm">${esc(p.name)}${svLeft(p.name)}</td>${cols.map(c=>cell(p,c)).join('')}
+    <td><div class="sv-bar"><i style="width:${Math.round(p.tot/maxTot*56)}px"></i><b>${p.tot}</b></div></td>${cmpTd(p.name)}</tr>`).join('');
+  // 전년에는 봉사했지만 올해는 없는 단원
+  const gone = cmp ? cmp.prev.filter(p=>!L.some(q=>q.name===p.name)).map(p=>`<tr><td class="c">-</td><td class="nm">${esc(p.name)}${svLeft(p.name)}</td>${cols.map(c=>has(c)?'<td class="r" style="color:#B9AE9E">0</td>':'<td></td>').join('')}<td>0</td>${cmpTd(p.name)}</tr>`).join('') : '';
+  const sumOf = f => cols.map(c=>{ const v = f(c); return `<td class="r">${v===null ? '' : v}</td>`; }).join('');
+  const tot = c => yms.filter(ym=>inCol(c, ym)).reduce((a,ym)=>a+svSum(M[ym].n), 0), T = L.reduce((a,p)=>a+p.tot, 0);
+  const pv = c => M[prevOf(c)] ? svSum(M[prevOf(c)].n) : null;
+  let foot = `<tr class="total-row"><td></td><td class="nm">합계</td>${sumOf(c=>has(c) ? tot(c) : null)}<td>${comma(T)}</td>${cmp ? `<td class="r">${comma(cmp.a)}</td><td class="r">${diff(cmp.a, cmp.b)}</td>` : ''}</tr>`;
+  if(!isAll && cal.some(c=>pv(c)!==null)) foot += `<tr><td></td><td class="nm">${Y-1}년 합계</td>${sumOf(pv)}<td>${comma(cal.reduce((a,c)=>a+(pv(c)||0),0))}</td><td colspan="2"></td></tr>
+    <tr><td></td><td class="nm">증감</td>${cols.map(c=>`<td class="r">${pv(c)===null || !has(c) ? '' : diff(pv(c), tot(c)).replace(/ <small>.*/,'')}</td>`).join('')}<td></td><td colspan="2"></td></tr>`;
+  const cmpTh = cmp ? `<th class="r">${Y-1}년${cmp.part ? ' 같은 달' : ''}</th><th class="r">증감</th>` : '';
+  return `<div class="card"><h2>🏅 단원별 봉사횟수와 순위</h2>
+    <div class="att-wrap" style="margin-top:10px"><table class="sv-tbl"><tr><th class="c">순위</th><th class="nm">이름</th>${cols.map(c=>`<th class="r">${isAll ? c+'년' : Number(c.slice(5))+'월'}</th>`).join('')}<th>합계</th>${cmpTh}</tr>${rows}${gone}${foot}</table></div>
+    <p class="hint">색이 진할수록 많이 봉사한 ${isAll ? '해' : '달'}입니다. 횟수가 같으면 같은 순위입니다.${cmp && cmp.part ? ' 전년 비교는 두 해 모두 자료가 있는 '+cmp.part+' 견준 것입니다.' : ''}</p></div>`;
+}
+function svTopHtml(M, yms, L){
+  const cnt = {}; L.forEach(p=>cnt[p.name]=[0,0,0]);
+  const rows = yms.map(ym=>{
+    const t = svTop3(M[ym]); t.forEach((x,i)=>x.names.forEach(n=>{ if(cnt[n]) cnt[n][i]++; }));
+    return `<tr><td class="nm">${svYm(ym)}</td>${[0,1,2].map(i=>t[i] ? `<td class="wrap">${esc(t[i].names.join(', '))} <small>${t[i].c}회</small></td>` : '<td></td>').join('')}</tr>`;
+  }).join('');
+  const P = L.slice().sort((a,b)=>{ const x = cnt[a.name], y = cnt[b.name]; return y[0]-x[0] || y[1]-x[1] || y[2]-x[2] || b.tot-a.tot; }).map(p=>{
+    const mx = Math.max(...Object.values(p.by)), c = cnt[p.name], when = Object.keys(p.by).filter(ym=>p.by[ym]===mx).sort();
+    return `<tr><td class="nm">${esc(p.name)}</td>${c.map(v=>`<td class="r">${v||''}</td>`).join('')}<td class="r"><b>${c[0]+c[1]+c[2]||''}</b></td><td class="r">${mx}회</td><td class="wrap"><small>${when.slice(0,4).map(ym=>ym.slice(2).replace('-','.')).join(', ')}${when.length>4 ? ' 외 '+(when.length-4)+'번' : ''}</small></td></tr>`;
+  }).join('');
+  return `<div class="card"><h2>🥇 월별 1~3위</h2><div class="att-wrap" style="margin-top:10px"><table class="sv-tbl"><tr><th class="nm">월</th><th>1위</th><th>2위</th><th>3위</th></tr>${rows}</table></div>
+    <h3 style="font-size:15px;color:var(--wine);margin:16px 0 8px">단원별 1~3위에 든 횟수와 본인 최다 기록</h3>
+    <div class="att-wrap"><table class="sv-tbl"><tr><th class="nm">이름</th><th class="r">1위</th><th class="r">2위</th><th class="r">3위</th><th class="r">합계</th><th class="r">한 달 최다</th><th>그 달</th></tr>${P}</table></div></div>`;
+}
+function svSixHtml(M, yms, L){
+  const got = yms.filter(ym=>M[ym].sunD!==undefined || M[ym].wedD!==undefined), miss = yms.filter(ym=>!got.includes(ym)), P = svRank(L.filter(p=>p.sun+p.wed).map(p=>({ name:p.name, sun:p.sun, wed:p.wed })), p=>p.sun+p.wed);
+  if(!P.length) return '';
+  const D = k => got.reduce((a,ym)=>a+Number(M[ym][k]||0), 0), mx = P[0].sun+P[0].wed;
+  return `<div class="card"><h2>🌅 수요일·일요일 06시 미사 봉사</h2><div class="att-wrap" style="margin-top:10px"><table class="sv-tbl"><tr><th class="c">순위</th><th class="nm">이름</th><th class="r">일요일</th><th class="r">수요일</th><th>합계</th></tr>
+    ${P.map(p=>`<tr><td class="c">${p.rank}</td><td class="nm">${esc(p.name)}</td><td class="r">${p.sun}</td><td class="r">${p.wed}</td><td><div class="sv-bar"><i style="width:${Math.round((p.sun+p.wed)/mx*56)}px"></i><b>${p.sun+p.wed}</b></div></td></tr>`).join('')}
+    <tr class="total-row"><td></td><td class="nm">합계</td><td class="r">${P.reduce((a,p)=>a+p.sun,0)}</td><td class="r">${P.reduce((a,p)=>a+p.wed,0)}</td><td>${P.reduce((a,p)=>a+p.sun+p.wed,0)}</td></tr></table></div>
+    <p class="hint">일요일 ${D('sunD')}일, 수요일 ${D('wedD')}일을 셌습니다.${miss.length ? ' '+miss.map(svYm).join(', ')+'은 엑셀에 시간표가 이미지로만 있어 빠졌습니다.' : ''}</p></div>`;
+}
+function svFactsHtml(M, yms, L, cmp, isAll, all, Y){
+  const F = [], N = yms.length, rec = svRecord(M, yms);
+  if(L.length>1){
+    const [a,b] = L; let w = 0, l = 0, t = 0; yms.forEach(ym=>{ const d = (a.by[ym]||0)-(b.by[ym]||0); d>0 ? w++ : d<0 ? l++ : t++; });
+    F.push(`⚔️ ${a.name} 님과 ${b.name} 님의 월별 맞대결: ${a.name} ${w}승 · ${b.name} ${l}승 · 무승부 ${t}번`);
+  }
+  const every = N>=3 ? L.filter(p=>Object.keys(p.by).length===N) : [];
+  if(every.length) F.push(`🏃 ${N}개월 동안 한 달도 빠지지 않은 단원 ${every.length}명: ${svNames(every)}`);
+  if(cmp){
+    const was = {}; cmp.prev.forEach(p=>was[p.name]=p.tot);
+    const up = cmp.now.filter(p=>was[p.name]).map(p=>({ name:p.name, d:p.tot-was[p.name] })).filter(p=>p.d>0), m = Math.max(0, ...up.map(p=>p.d));
+    if(m) F.push(`📈 ${Y-1}년보다 가장 많이 늘어난 단원: ${svNames(up.filter(p=>p.d===m))} (+${m}회${cmp.part ? ', '+cmp.part : ''})`);
+  }
+  if(!isAll && all[0] < Y+'-01'){
+    const nw = L.filter(p=>!all.some(ym=>ym < Y+'-01' && Number(M[ym].n[p.name]||0)));
+    if(nw.length) F.push(`🆕 ${Y}년에 새로 봉사를 시작한 단원 ${nw.length}명: ${svNames(nw)}`);
+  }
+  [['wed','수요일','wedD'],['sun','일요일','sunD']].forEach(([k,t,d])=>{ const b = svBest(L,k), D = yms.reduce((a,ym)=>a+Number(M[ym][d]||0),0); if(b.v && D) F.push(`🌅 ${t} 06시 미사에 가장 많이 봉사: ${svNames(b.L)} ${b.v}회 (${t} ${D}일 중)`); });
+  F.push(`🏆 한 달 최고 기록 ${rec.v}회: ${rec.hit.slice(0,5).map(([n,ym])=>n+'('+svYm(ym)+')').join(', ')}${rec.hit.length>5 ? ' 외 '+(rec.hit.length-5)+'번' : ''}`);
+  const co = yms.filter(ym=>svTop3(M[ym])[0].names.length>1);
+  if(co.length) F.push(`🤝 1위가 두 명 이상이던 달 ${co.length}번: ${co.map(svYm).slice(0,8).join(', ')}`);
+  return `<div class="card"><h2>🎉 재미있는 통계</h2><ul class="sv-facts" style="margin-top:10px">${F.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`;
+}
+(function(){   // 막대에 마우스를 올리거나 누르면 그 달 숫자를 보여 준다
+  const box = document.getElementById('sv-body'), tip = document.getElementById('sv-tip');
+  const hide = () => { tip.style.display = 'none'; };
+  const show = e => {
+    const c = e.target.closest && e.target.closest('[data-tip]'); if(!c){ hide(); return; }
+    tip.textContent = c.dataset.tip; tip.style.display = 'block';
+    const r = c.getBoundingClientRect(), w = tip.offsetWidth;
+    tip.style.left = Math.max(6, Math.min(innerWidth-w-6, r.left+r.width/2-w/2))+'px';
+    tip.style.top = Math.max(6, r.top-tip.offsetHeight-4)+'px';
+  };
+  ['pointerover','focusin','click'].forEach(ev=>box.addEventListener(ev, show));
+  box.addEventListener('pointerleave', hide); box.addEventListener('focusout', hide); addEventListener('scroll', hide, true);
+})();
+
+/* 해설독서시간표 엑셀 읽기: 봉사통계(단원 × 월) + 수일06시 상세(날짜 × 단원).
+   월별 시트의 시간표 칸도 직접 세어, 통계 시트가 빠뜨린 봉사(집계 범위 밖 칸, 이름 오타, 명단에 없는 사람)를 찾아 알려 준다. */
+function svParseBook(wb){
+  const aoa = n => { const s = wb.SheetNames.find(x=>x.replace(/\s/g,'')===n); return s ? XLSX.utils.sheet_to_json(wb.Sheets[s], { header:1, raw:true, defval:null }) : null; };
+  const isNm = s => /^[가-힣]{2,5}$/.test(s), txt = v => String(v==null?'':v).trim();
+  const A = aoa('봉사통계'); if(!A) throw new Error("'봉사통계' 시트가 없습니다. 해설독서시간표 엑셀인지 확인해 주세요.");
+  const hi = A.findIndex(r=>txt(r[0])==='이름' && r.some(v=>/^\d{4}$/.test(txt(v))));
+  if(hi<0) throw new Error("'봉사통계' 시트에서 이름·월 줄을 찾지 못했습니다.");
+  const cols = A[hi].map((v,i)=>[txt(v), i]).filter(([v])=>/^2\d(0[1-9]|1[0-2])$/.test(v)).map(([v,i])=>({ i, sheet:v, ym:'20'+v.slice(0,2)+'-'+v.slice(2) }));
+  const out = {}, names = [];
+  cols.forEach(c=>{ out[c.ym] = { n:{} }; });
+  for(let r=hi+1; r<A.length && isNm(txt(A[r][0])); r++){
+    const n = txt(A[r][0]); names.push(n);
+    cols.forEach(c=>{ const v = Number(A[r][c.i]); if(v>0) out[c.ym].n[n] = v; });
+  }
+  Object.keys(out).forEach(ym=>{ if(!svSum(out[ym].n)) delete out[ym]; });
+  if(!Object.keys(out).length) throw new Error("'봉사통계' 시트에 숫자가 없습니다. 엑셀에서 한 번 열어 저장한 뒤 다시 올려 주세요.");
+  const B = aoa('수일06시상세');
+  if(B){
+    const h = B.findIndex(r=>txt(r[0])==='날짜'), nm = h<0 ? [] : B[h].map((v,i)=>[txt(v), i]).filter(([v,i])=>i>=5 && isNm(v));
+    for(let r=h+1; h>=0 && r<B.length; r++){
+      const ds = excelDateToStr(B[r][0]), k = { '일':'sun', '수':'wed' }[txt(B[r][1])], o = out[ds.slice(0,7)];
+      if(!ds || !k || !o) continue;
+      if(o.sunD===undefined) Object.assign(o, { sun:{}, wed:{}, sunD:0, wedD:0 });
+      o[k+'D']++;
+      nm.forEach(([n,i])=>{ const v = Number(B[r][i]); if(v>0) o[k][n] = (o[k][n]||0)+v; });
+    }
+  }
+  // 시간표 칸을 직접 센다
+  const fixes = [];
+  cols.forEach(c=>{
+    if(!out[c.ym] || !wb.Sheets[c.sheet]) return;
+    const cnt = {}; let seen = 0;
+    XLSX.utils.sheet_to_json(wb.Sheets[c.sheet], { header:1, raw:true, defval:null }).slice(2).forEach(row=>row.slice(0,9).forEach(v=>{
+      if(typeof v !== 'string') return;
+      const t = v.replace(/\s+/g,''), hit = names.filter(n=>t.includes(n));
+      if(!hit.length){
+        const w = t.replace(/^\d-/,''); if(!/^[가-힣]{3}$/.test(w) || /^(해설자|독서자)$/.test(w)) return;
+        const near = names.filter(n=>lev(hjJamo(n), hjJamo(w))<=1); hit.push(near.length===1 ? near[0] : w);
+      }
+      hit.forEach(n=>{ cnt[n] = (cnt[n]||0)+1; seen++; });
+    }));
+    if(seen < 30) return;   // 시간표가 이미지로만 있는 달
+    new Set([...Object.keys(cnt), ...Object.keys(out[c.ym].n)]).forEach(n=>{ const a = out[c.ym].n[n]||0, b = cnt[n]||0; if(a!==b) fixes.push({ ym:c.ym, n, a, b }); });
+  });
+  return { months:out, fixes };
+}
+async function svImportFile(input){
+  const f = input.files[0], st = document.getElementById('sv-status'); if(!f) return;
+  const say = (t, c) => { st.textContent = t; st.style.color = c; };
+  svImp = null; document.getElementById('sv-imp').innerHTML = '';
+  if(!ensureXLSX('sv-status')){ input.value = ''; return; }
+  say('읽는 중...', 'var(--muted)');
+  try{ svImp = svParseBook(XLSX.read(new Uint8Array(await f.arrayBuffer()), { type:'array', cellDates:true })); }
+  catch(e){ say('❌ '+e.message, 'var(--bad)'); input.value = ''; return; }
+  input.value = ''; say('', '');
+  const yms = Object.keys(svImp.months).sort(), tot = yms.reduce((a,ym)=>a+svSum(svImp.months[ym].n), 0), fx = svImp.fixes, add = fx.reduce((a,x)=>a+x.b-x.a, 0), old = yms.filter(ym=>svStore()[ym]).length;
+  document.getElementById('sv-imp').innerHTML = `<div class="sched-pick" style="margin-top:10px"><b>${svYm(yms[0])} ~ ${svYm(yms[yms.length-1])}</b>, ${yms.length}개월 · 모두 <b>${comma(tot)}회</b>를 읽었습니다.${old ? ' 이미 있는 '+old+'개월은 새 숫자로 바뀝니다.' : ''}
+    ${fx.length ? `<p style="margin:8px 0 4px">월별 시트의 시간표 칸을 직접 세어 보니 통계 시트와 <b>${fx.length}곳</b>이 다릅니다(합계 ${add>0?'+':''}${add}회). 통계 시트가 세지 못한 칸으로 보입니다.</p>
+      <ul>${fx.map(x=>`<li>${svYm(x.ym)} ${esc(x.n)}: 통계 ${x.a}회 → 시간표 ${x.b}회</li>`).join('')}</ul>` : ''}
+    <div class="row">${fx.length ? '<button class="btn btn-p" onclick="svImportSave(true)">시간표대로 바로잡아 저장</button><button class="btn" onclick="svImportSave(false)">통계 시트 숫자 그대로 저장</button>' : '<button class="btn btn-p" onclick="svImportSave(false)">저장</button>'}
+      <button class="btn" onclick="svImp=null;document.getElementById('sv-imp').innerHTML=''">취소</button></div></div>`;
+}
+function svImportSave(fix){
+  if(!svImp) return;
+  if(fix) svImp.fixes.forEach(x=>{ if(x.b) svImp.months[x.ym].n[x.n] = x.b; else delete svImp.months[x.ym].n[x.n]; });
+  if(!S.units || typeof S.units !== 'object') S.units = {};
+  const u = S.units.liturgy = S.units.liturgy || {};
+  u.serveStats = Object.assign({}, u.serveStats, svImp.months);
+  const n = Object.keys(svImp.months).length;
+  svImp = null; document.getElementById('sv-imp').innerHTML = '';
+  persist(); renderServe();
+  const st = document.getElementById('sv-status'); st.textContent = '✅ '+n+'개월 자료를 저장했습니다'; st.style.color = 'var(--ok)';
 }
 
 restore();
