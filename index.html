@@ -641,7 +641,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <span class="status" id="sv-status"></span>
     </div>
     <div id="sv-imp"></div>
-    <p class="hint">해설독서시간표 엑셀의 <b>봉사통계</b>와 <b>수일06시 상세</b> 시트를 읽습니다. 2026년까지는 여기서 불러온 숫자를 쓰고, <b>2027년부터는 [회의내용]에 저장한 전례표</b>에서 자동으로 셉니다(엑셀을 다시 올릴 필요가 없습니다).</p>
+    <p class="hint">해설독서시간표 엑셀을 올리면 달마다 있는 시트(2501, 2502 …)의 시간표를 직접 셉니다. 시간표가 <b>이미지</b>로 들어 있는 시트는 글자를 인식해서 세고, 확실하지 않은 이름은 노란 칸으로 보여 드립니다. 2026년까지는 여기서 불러온 숫자를 쓰고, <b>2027년부터는 [회의내용]에 저장한 전례표</b>에서 자동으로 셉니다(엑셀을 다시 올릴 필요가 없습니다).</p>
   </div>
   <div class="sv-tip" id="sv-tip"></div>
 </section>
@@ -1245,6 +1245,8 @@ function schedRoles(s){
   (s.extraDoks||[]).forEach((n,i)=>{ if(n) out.push(['x'+i,(i+3)+'독서',n]); });
   return out;
 }
+const schedNm = (s, k) => k[0]==='x' ? (s.extraDoks||[])[+k.slice(1)] : s[k];
+function schedSetNm(s, k, v){ if(k[0]!=='x'){ s[k] = v; return; } const a = s.extraDoks = Array.from(s.extraDoks||[], n=>n||''), i = +k.slice(1); while(a.length<=i) a.push(''); a[i] = v; }
 function schedFlatten(days){
   const out = [];
   Object.keys(days||{}).sort().forEach(ds=>{
@@ -1484,7 +1486,7 @@ function schedRows(c, blocks){
   return out;
 }
 /* ── PaddleOCR(한국어 PP-OCRv5) 로 읽기 — farm-pro 거래명세표 스캔에 쓴 것과 같은 모델. 일꾼 파일: ocr/ppocr-worker.js ── */
-const PP_VER = '1';   // ocr/ 아래 파일을 고치면 올린다
+const PP_VER = '2';   // ocr/ 아래 파일을 고치면 올린다
 async function ppocrOpen(say){
   if(!window.Worker || !window.WebAssembly) throw new Error('이 브라우저에서는 쓸 수 없습니다');
   const w = new Worker('ocr/ppocr-worker.js?v='+PP_VER), wait = {}; let n = 0, last = Date.now(), dead = null;
@@ -1500,7 +1502,7 @@ async function ppocrOpen(say){
   }catch(e){ close(); throw e; }
   return { read: (img, boxes, names, forms, on) => call('read', { img, boxes, names, forms }, on), close };
 }
-const SCHED_FORMS = (()=>{ const f = { haesul:['해설','해 설'], dok:['독서','독 서'], dok1:['1독서','1독 서'], dok2:['2독서','2독 서'] };
+const SCHED_FORMS = (()=>{ const f = { part:['수난복음','수난 복음','서간'], haesul:['해설','해 설'], dok:['독서','독 서'], dok1:['1독서','1독 서'], dok2:['2독서','2독 서'] };
   SCHED_TIMES.forEach(t=>{ const [h,m] = t.split(':'); f['t'+t] = [+h+':'+m, h+':'+m, +h+'시'+(m==='00' ? '' : m+'분')]; }); return f; })();
 // 읽은 줄 하나가 시간·메모 / '해설·독서' 표시 / 이름 가운데 무엇인지 가리고, 이름이면 얼마나 확실한지 정한다.
 // 점수는 로그 확률이라 차이가 클수록 확실하다. (지어낸 전례표 12장·이름 1,467개 시험: 틀린 이름은 둘째 후보와의 차이가 모두 2.5 아래였다)
@@ -1510,7 +1512,7 @@ function schedClass(l, r){
   const time = ocrTimeInfo(t.replace(/\([^)]*\)?/,''));
   if(/[()]/.test(t) || time.exact || (fk[0]==='t' && fv > nv && (r.base - fv < 8 || /\d.*\d/.test(t)))){ L.k = 'time'; if(!time.exact && !/[()]/.test(t) && r.base - fv < 6) L.t = fk.slice(1); return L; }
   if(!han || r.score < 0) return L;
-  if(fk && fk[0]!=='t' && fv > nv && r.base - fv < 12){ L.k = 'label'; L.role = fk; return L; }
+  if(fk && fk[0]!=='t' && fv > nv && r.base - fv < 12){ L.k = 'label'; L.role = fk==='part' ? '' : fk; return L; }
   const far = r.base - nv, gap = nv - sv, same = String(r.text2||'').replace(/[^가-힣]/g,'') === han;
   L.k = 'name'; L.nm = name; L.top = r.top; L.sure = gap >= (r.top[1] && lev(hjJamo(name), hjJamo(r.top[1][0])) <= 1 ? 4 : 2.5) && far <= 4;   // 획 하나 차이인 이름끼리는 더 엄격하게
   if(!name || (/^[가-힣]{3}$/.test(han) && ((far > 3 && same && r.score >= 0.9) || (far > 6 && gap < 2.5 && r.score >= 0.7)))){   // 또렷한데 명부의 누구와도 다르다
@@ -1545,34 +1547,35 @@ function loadTesseract(){
     document.head.appendChild(s);
   });
 }
-// 이미지(src: blob/data URL) → 읽은 시간표 초안
-async function schedOcr(src, ym, say){
+// 달력 표의 몇째 줄(wi)·무슨 요일(ci) 칸이 며칠인지. 그 달 날짜가 아니면 ''
+function schedDateFn(ym, nW){
+  const [y, m] = ym.split('-').map(Number), firstDow = new Date(y, m-1, 1).getDay(), last = new Date(y, m, 0).getDate();
+  // 달력이 5줄뿐이면 넘친 30·31일은 첫 줄의 빈 칸(앞쪽 요일)에 들어간다 (예: 2027년 1월 31일(일)은 첫 줄 일요일 칸)
+  return (wi, ci) => {
+    let dn = 1 - firstDow + wi*7 + ci;
+    if(dn < 1 && dn + nW*7 <= last) dn += nW*7;
+    return (dn>=1 && dn<=last) ? ym+'-'+String(dn).padStart(2,'0') : '';
+  };
+}
+// 이미지(src: blob/data URL) → 읽은 시간표 초안. opt.roster: 이름 후보, opt.tool: 여러 장을 이어 읽을 때 인식 도구를 담아 두는 그릇
+async function schedOcr(src, ym, say, opt={}){
   const img = new Image(); img.src = src; await img.decode();
   const W = img.naturalWidth, H = img.naturalHeight;
   const c0 = document.createElement('canvas'); c0.width = W; c0.height = H;
   const x0 = c0.getContext('2d', {willReadFrequently:true}); x0.fillStyle = '#fff'; x0.fillRect(0,0,W,H); x0.drawImage(img, 0, 0);
   say('표를 찾는 중…'); await new Promise(r=>setTimeout(r, 30));
   const T = schedTable(x0, W, H);
-  const [y, m] = ym.split('-').map(Number);
-  const firstDow = new Date(y, m-1, 1).getDay(), last = new Date(y, m, 0).getDate();
-  // 달력이 5줄뿐이면 넘친 30·31일은 첫 줄의 빈 칸(앞쪽 요일)에 들어간다 (예: 2027년 1월 31일(일)은 첫 줄 일요일 칸)
-  const nW = T.weeks.length;
-  const dateOf = (wi, ci) => {
-    let dn = 1 - firstDow + wi*7 + ci;
-    if(dn < 1 && dn + nW*7 <= last) dn += nW*7;
-    return (dn>=1 && dn<=last) ? ym+'-'+String(dn).padStart(2,'0') : '';
-  };
-  const blocks = T.blocks.filter(b=>dateOf(b.wi, b.ci)), roster = schedRoster(ym);
+  const dateOf = schedDateFn(ym, T.weeks.length), blocks = T.blocks.filter(b=>dateOf(b.wi, b.ci)), roster = opt.roster || schedRoster(ym);
   say('글자 인식 도구를 준비하는 중…');
-  let res = null, pp = null, note = '';
-  try{ pp = await ppocrOpen(say); res = await schedReadPaddle(pp, T.c, blocks, dateOf, roster, say); }
-  catch(e){ console.warn('PaddleOCR 로 읽지 못해 Tesseract 로 읽습니다:', e); note = '새 글자 인식 도구를 쓰지 못해 예전 방식으로 읽었습니다 ('+(e.message||e)+').'; }
-  finally{ if(pp) pp.close(); }
+  let res = null, note = ''; const tool = opt.tool || {};
+  try{ tool.pp = tool.pp || await ppocrOpen(say); res = await schedReadPaddle(tool.pp, T.c, blocks, dateOf, roster, say); }
+  catch(e){ console.warn('PaddleOCR 로 읽지 못해 Tesseract 로 읽습니다:', e); note = '새 글자 인식 도구를 쓰지 못해 예전 방식으로 읽었습니다 ('+(e.message||e)+').'; if(tool.pp) tool.pp.close(); tool.pp = null; }
+  finally{ if(!opt.tool && tool.pp) tool.pp.close(); }
   if(!res) res = await schedReadTess(T.c, blocks, dateOf, roster, say);
   // 이름 자리를 원래 이미지 위 좌표로
   res.boxes = res.boxes.map(b=>{ const p = [[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(q=>T.toSrc(q[0],q[1])), xs = p.map(q=>q[0]), ys = p.map(q=>q[1]), x = Math.min(...xs), y = Math.min(...ys);
     return { sid:b.sid, role:b.role, x:Math.round(x), y:Math.round(y), w:Math.round(Math.max(...xs)-x), h:Math.round(Math.max(...ys)-y) }; });
-  delete res.lineOf;
+  delete res.lineOf; delete res.many;
   return { W, H, note, ...res };
 }
 async function schedReadTess(c0, blocks, dateOf, roster, say){
@@ -1676,6 +1679,7 @@ function schedFlagOdd(res, uns, garbled){
   garbled.forEach(sid=>{ const s = slotById[sid]; ['haesul','dok1','dok2'].forEach(k=>{ const kk = sid+':'+k; if(s[k] && !uns.has(kk)){ uns.add(kk); why[kk] = '이 미사 칸의 다른 이름을 알아보기 어려워, 해설·독서 자리가 밀렸을 수 있습니다'; } }); });
   // 한 미사에 같은 사람이 두 번 나오거나 이름이 넷 이상이면 줄을 잘못 읽은 것이다
   Object.values(slotById).forEach(s=>{
+    if(res.many && res.many.has(s.id)) return;
     const ks = ['haesul','dok1','dok2'].filter(k=>s[k]);
     ks.forEach(k=>{ if(ks.some(j=>j!==k && s[j]===s[k]) || (s.extraDoks||[]).includes(s[k])){ uns.add(s.id+':'+k); why[s.id+':'+k] = '같은 미사에 '+s[k]+' 이름이 두 번 나옵니다'; } });
     if((s.extraDoks||[]).length) ks.forEach(k=>{ uns.add(s.id+':'+k); why[s.id+':'+k] = why[s.id+':'+k] || '이 미사 칸에서 이름을 '+(ks.length+s.extraDoks.length)+'개 읽었습니다. 줄이 섞였을 수 있습니다'; });
@@ -1691,7 +1695,7 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
   const roleOfLabel = t => { const r = t.replace(/\s/g,''); if(/설|해/.test(r) && !/독/.test(r)) return 'haesul'; if(/^1/.test(r)) return 'dok1'; if(/^2/.test(r)) return 'dok2'; if(/독|도/.test(r)) return 'dok'; return ''; };
   const nameCands = lines => lines.some(l=>l.k) ? lines.filter(l=>l.k==='name').map(l=>({ l, pn:true })) : lines.filter(l=>!/[()]/.test(l.t) && !/\d{2}|\d\s*시/.test(l.t) && !isLabel(l.t))
     .map(l=>({ l, sc: ocrNameScores(l.t, roster) })).filter(x=>x.sc && x.sc.s.length>=1 && Math.max(...Object.values(x.sc.o)) >= 0.45);
-  const days = {}, boxes = [], unsure = [], why = {}, posOf = {}, hold = [];   // hold: 크게 다시 읽어도 풀지 않는 노란 칸
+  const days = {}, boxes = [], unsure = [], why = {}, posOf = {}, many = new Set(), hold = [];   // hold: 크게 다시 읽어도 풀지 않는 노란 칸
   let sidN = 0;
   // 시간: 깨끗하게 읽힌 것 먼저 모으고, 깨진 것은 다른 주(週)의 같은 자리(같은 요일·같은 칸) 시간을 참고해 고른다
   const tinfo = blocks.map((b, bi)=>{
@@ -1714,6 +1718,8 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
   blocks.forEach((b, bi)=>{
     const A = passA[bi] || [], B = passB[bi] || [];
     if(!A.length) return;
+    // 첫 '해설' 위에 있는 알아보기 어려운 줄은 이름이 아니라 '(주님수난예식)' 같은 메모가 칸에서 잘린 것이다
+    const h0 = A.findIndex(l=>l.k==='label'); if(h0 > 0 && A[h0].role==='haesul') A.slice(0, h0).forEach(l=>{ if(l.k==='name' && !l.sure) l.k = 'note'; });
     const ds = dateOf(b.wi, b.ci);
     // 시간·메모
     const pt = pickTime(b, bi);
@@ -1730,19 +1736,21 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
       return { name: srt[0], sure: best >= 0.7 && gap >= 0.12, raw: x.l.t, bb: x.l.bb, line: A.indexOf(x.l) };
     });
     if(!picks.length && !time) return;
+    // 줄 하나뿐인데 시간도 '해설'도 아니고 알아볼 수 없으면, 옆 칸에서 잘려 온 글자 조각이다
+    if(A.length===1 && A[0].garbled) return;
     // 역할: 이름 앞의 '해설'·'1독'·'2독'·'독' 표시, '1-이름'·'2-이름' 표기, 없으면 순서대로
     const slot = { id: 's'+(++sidN).toString(36), time, note, haesul:'', dok1:'', dok2:null, extraDoks:[] };
     const hasDok2 = A.some(l=>l.role==='dok2' || /^\s*2\s*(독|도|-)/.test(l.t)) || picks.length >= 3;
     if(hasDok2) slot.dok2 = '';
     picks.forEach(pk=>{
       let role = '';
-      const pre = pk.raw.match(/^\s*([12])\s*-/);
+      const pre = pk.raw.match(/^\s*([12])\s*[-.]/);
       if(pre) role = pre[1]==='1' ? 'dok1' : 'dok2';
       for(let i=pk.line-1; !role && i>=0; i--){ if(isLab(A[i])){ role = roleOf(A[i]); break; } if(picks.some(q=>q.line===i)) break; }
       if(role==='dok') role = 'dok1';
       if(!role || slot[role]){ role = !slot.haesul ? 'haesul' : !slot.dok1 ? 'dok1' : (hasDok2 && !slot.dok2) ? 'dok2' : ''; }
-      if(!role){ slot.extraDoks.push(pk.name); return; }
-      slot[role] = pk.name;
+      if(!role){ role = 'x'+slot.extraDoks.length; slot.extraDoks.push(pk.name); }
+      else slot[role] = pk.name;
       if(!pk.sure) unsure.push(slot.id+':'+role);
       if(pk.l){ lineOf[slot.id+':'+role] = pk.l; if(pk.l.why) why[slot.id+':'+role] = pk.l.why; }
       if(pk.bb) boxes.push({ sid: slot.id, role, x: Math.round((pk.l ? 0 : b.x) + (pk.bb.x0-OFF)/SC), y: Math.round((pk.l ? 0 : b.y) + (pk.bb.y0-OFF)/SC), w: Math.max(8, Math.round((pk.bb.x1-pk.bb.x0)/SC)), h: Math.max(6, Math.round((pk.bb.y1-pk.bb.y0)/SC)) });
@@ -1752,13 +1760,15 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
     const first = A.findIndex(l=>l.k==='label' || l.k==='name');
     if(first >= 0 && (A.some((l,i)=>i >= first && (l.k==='etc' || (l.k==='time' && !/[()]/.test(l.t)) || (l.k==='label' && (!A[i+1] || A[i+1].k==='label')))) || (A.some(l=>l.k && (l.role==='dok1' || /^\s*1\s*-/.test(l.t))) && !slot.dok2)))
       ['haesul','dok1','dok2'].forEach(k=>{ if(slot[k]){ const kk = slot.id+':'+k; if(!unsure.includes(kk)) unsure.push(kk); hold.push(kk); why[kk] = why[kk] || '이 미사 칸에 읽지 못한 줄이 있습니다. 빠진 이름이 있는지 이미지와 견주어 주세요'; } });
+    // 성지 주일·성주간처럼 수난복음·서간이 따로 있는 미사는 이름이 여럿이고 같은 사람이 두 번 나올 수 있다
+    if(A.some(l=>l.k==='label' && !l.role)) many.add(slot.id);
     (days[ds] = days[ds] || []).push(slot);
     posOf[slot.id] = b.ci+'|'+b.si+'|'+b.sj;
   });
   // 이름을 다 못 읽은 미사 칸 찾기: 독서자가 없거나, 다른 주의 같은 자리(같은 요일·같은 칸) 미사보다 이름이 적으면
   // 못 읽은 이름 때문에 아래 이름들이 해설·독서 자리로 밀렸을 수 있으니 그 칸의 이름을 모두 노란 칸으로.
   const all = Object.values(days).flat(), cnt = s => ['haesul','dok1','dok2'].filter(k=>s[k]).length + (s.extraDoks||[]).length;
-  const usual = {}; all.forEach(s=>{ const k = posOf[s.id]; (usual[k] = usual[k] || []).push(cnt(s)); });
+  const usual = {}; all.forEach(s=>{ if(many.has(s.id)) return; const k = posOf[s.id]; (usual[k] = usual[k] || []).push(cnt(s)); });
   const mode = a => { const c = {}; a.forEach(v=>c[v]=(c[v]||0)+1); return +Object.keys(c).sort((p,q)=>c[q]-c[p] || q-p)[0]; };
   all.forEach(s=>{
     const n = cnt(s), others = usual[posOf[s.id]] || [];
@@ -1769,7 +1779,7 @@ function schedParse(blocks, passA, passB, dateOf, roster, SC){
     ['haesul','dok1','dok2'].forEach(k=>{ if(s[k]){ const kk = s.id+':'+k; if(!unsure.includes(kk)) unsure.push(kk); hold.push(kk); why[kk] = why[kk] || msg; } });
   });
   Object.values(days).forEach(list=>list.sort((p,q)=>(p.time||'99')<(q.time||'99')?-1:1));
-  return { days, boxes, unsure, why, hold, lineOf };
+  return { days, boxes, unsure, why, hold, lineOf, many };
 }
 
 /* ── 올리기·읽기 ── */
@@ -1843,14 +1853,14 @@ function schedEditRender(){
   Object.keys(D.days).sort().forEach(ds=>{
     (D.days[ds] || []).forEach(s=>{
       const inp = (k, v, ph, w) => {
-        const why = (D.why||{})[s.id+':'+k], bx = /^(haesul|dok1|dok2)$/.test(k) ? boxOf[s.id+':'+k] : null;
+        const why = (D.why||{})[s.id+':'+k], bx = boxOf[s.id+':'+k];
         return (bx ? `<span class="se-crop" data-x="${bx.x}" data-y="${bx.y}" data-w="${bx.w}" data-h="${bx.h}" title="이미지 속 이 자리"></span>` : '')
           + `<input class="se-in${uns.has(s.id+':'+k)?' se-unsure':''}" data-sid="${esc(s.id)}" data-k="${k}" value="${esc(v==null?'':v)}" placeholder="${ph}" style="width:${w}px" list="${k==='time'?'':'sched-dl'}"${why?` title="${esc(why)}"`:''}>`;
       };
       rows.push(`<tr><td>${esc(schedDayTxt(ds))}</td>
         <td>${inp('time', s.time, '10:00', 62)}</td><td>${inp('note', s.note, '(메모)', 80)}</td>
         <td>${inp('haesul', s.haesul, '해설', 70)}</td><td>${inp('dok1', s.dok1, '독서', 70)}</td>
-        <td>${s.dok2===null||s.dok2===undefined ? `<button class="btn btn-sm" data-se-act="add2" data-sid="${esc(s.id)}" title="2독서 칸 추가">＋</button>` : inp('dok2', s.dok2, '2독서', 70)}</td>
+        <td>${s.dok2===null||s.dok2===undefined ? `<button class="btn btn-sm" data-se-act="add2" data-sid="${esc(s.id)}" title="2독서 칸 추가">＋</button>` : inp('dok2', s.dok2, '2독서', 70)}${(s.extraDoks||[]).map((n,i)=>inp('x'+i, n, (i+3)+'번째', 70)).join('')}</td>
         <td><button class="btn btn-sm btn-danger" data-se-act="del" data-sid="${esc(s.id)}" title="이 미사 칸 삭제">✕</button></td></tr>`);
     });
   });
@@ -1872,8 +1882,8 @@ function schedEditRender(){
 }
 // 확인 표의 이름 칸 위에, 이미지 속 그 이름 자리를 잘라 보여 준다 (이미지는 한 번만 받아 배경으로 씀)
 async function schedCropFill(box, D){
-  const spans = box.querySelectorAll('.se-crop'); if(!spans.length || !D.imgId) return;
-  let url; try{ url = await photoUrl(D.imgId); }catch(e){ return; }
+  const spans = box.querySelectorAll('.se-crop'); if(!spans.length || !(D.url || D.imgId)) return;
+  let url; try{ url = D.url || await photoUrl(D.imgId); }catch(e){ return; }
   // 이름 자리는 읽은 이미지 크기(imgW) 기준이고, 저장된 이미지는 줄여 저장됐을 수 있어 비율을 맞춘다
   let W, H; try{ const im = new Image(); im.src = url; await im.decode(); W = im.naturalWidth; H = im.naturalHeight; }catch(e){ return; }
   const f = D.imgW ? W / D.imgW : 1;
@@ -1894,6 +1904,7 @@ function schedEditSave(){
     if(s.note && !/^\(.*\)$/.test(s.note)) s.note = '('+s.note.replace(/[()]/g,'')+')';
     ['haesul','dok1'].forEach(k=>{ s[k] = String(s[k]||'').trim(); });
     if(s.dok2!==null && s.dok2!==undefined) s.dok2 = String(s.dok2).trim();
+    if(s.extraDoks) s.extraDoks = Array.from(s.extraDoks, n=>String(n||'').trim());
   }));
   if(bad && !confirm('시간 형식이 이상한 칸이 '+bad+'개 있습니다 (예: 10:00). 그대로 저장할까요?')) return;
   Object.keys(D.days).forEach(ds=>{ D.days[ds] = D.days[ds].filter(s=>s.time || s.haesul || s.dok1 || s.dok2); if(!D.days[ds].length) delete D.days[ds]; });
@@ -1926,7 +1937,7 @@ function schedLearnFrom(D){
 document.getElementById('sched-card') && document.getElementById('sched-card').addEventListener('input', e=>{
   const el = e.target.closest('.se-in'); if(!el || !schedDraft) return;
   const [, s] = schedDraftSlot(el.dataset.sid); if(!s) return;
-  s[el.dataset.k] = el.value;
+  schedSetNm(s, el.dataset.k, el.value);
   el.classList.remove('se-unsure');
   schedDraft.unsure = (schedDraft.unsure||[]).filter(u=>u!==el.dataset.sid+':'+el.dataset.k);
 });
@@ -1946,7 +1957,7 @@ function renderSched(){
   const slotById = {}; Object.values(days).forEach(l=>l.forEach(s=>slotById[s.id] = s));
   const W = (rec && rec.imgW) || (main && main.w) || 1, H = (rec && rec.imgH) || (main && main.h) || 1;
   const hits = (rec && main && rec.imgId===main.id ? (rec.boxes||[]) : []).map(b=>{
-    const s = slotById[b.sid]; const nm = s ? String(s[b.role]||'').trim() : ''; if(!nm) return '';
+    const s = slotById[b.sid]; const nm = s ? String(schedNm(s, b.role)||'').trim() : ''; if(!nm) return '';
     const pad = 2;
     return `<button type="button" class="sched-hit" data-nm="${esc(nm)}" title="${esc(nm)}" style="left:${((b.x-pad)/W*100).toFixed(2)}%;top:${((b.y-pad)/H*100).toFixed(2)}%;width:${((b.w+pad*2)/W*100).toFixed(2)}%;height:${((b.h+pad*2)/H*100).toFixed(2)}%"></button>`;
   }).join('');
@@ -5231,7 +5242,7 @@ function renderAll(){
 /* ════════════════════════ 봉사통계 (전례단) ════════════════════════
    해설·독서에 배정된 횟수를 단원별·월별로 센다(해설+독서 합산). 자료는 두 가지다.
      - 2026년까지: 해설독서시간표 엑셀에서 불러온 달. S.units.liturgy.serveStats['YYYY-MM']
-         = { n:{이름:횟수}, sun:{이름:횟수}, wed:{이름:횟수}, sunD:날수, wedD:날수 }   (sun·wed = 일·수요일 06시 미사, 날수가 없으면 06시 자료 없음)
+         = { n:{이름:횟수}, sun:{이름:횟수}, wed:{이름:횟수}, sunD:날수, wedD:날수, img:1 }   (sun·wed = 일·수요일 06시 미사, 날수가 없으면 06시 자료 없음. img = 시트의 이미지를 읽은 달)
      - 2027년부터: 회의내용에 저장한 전례표(S.scheds)에서 그때그때 센다. 따로 저장하지 않으므로 전례표를 고치면 통계도 바뀐다.
    S.units.liturgy 에는 이 통계만 둔다(전례단의 다른 자료는 S 맨 위). S.units 안에 있어서 옛 화면이 저장해도 지워지지 않는다. */
 const SV_SCHED_FROM = '2027-01';
@@ -5247,8 +5258,10 @@ const svMon = L => {   // ['2027-02','2027-03','2027-05'] → '2~3월·5월'
 const svYm = ym => Number(ym.slice(0,4))+'년 '+Number(ym.slice(5))+'월';
 function svFromSched(ym){
   const rec = schedRec(ym), list = rec ? schedFlatten(rec.days).filter(a=>a.date.startsWith(ym)) : [];
-  if(!list.length) return null;
-  const o = { src:'sched', n:{}, sun:{}, wed:{} }, days = { sun:new Set(), wed:new Set() };
+  return list.length ? Object.assign({ src:'sched' }, svCount(list)) : null;
+}
+function svCount(list){   // [{date, time, name}] → 한 달 통계
+  const o = { n:{}, sun:{}, wed:{} }, days = { sun:new Set(), wed:new Set() };
   list.forEach(a=>{
     o.n[a.name] = (o.n[a.name]||0) + 1;
     const [y,m,d] = a.date.split('-').map(Number), w = new Date(y,m-1,d).getDay(), k = a.time!=='06:00' ? '' : w===0 ? 'sun' : w===3 ? 'wed' : '';
@@ -5318,6 +5331,7 @@ function svSrcText(M, cal, yms, isAll){
   const span = src => { const L = yms.filter(ym=>M[ym].src===src); return L.length ? (isAll ? svYm(L[0])+(L.length>1 ? '~'+svYm(L[L.length-1]) : '') : svMon(L)) : ''; };
   const x = span('xls'), s = span('sched'), t = ['해설과 독서에 배정된 횟수를 합쳐서 셉니다.'];
   if(x || s) t.push('자료: '+[x && x+' 엑셀', s && s+' 회의내용의 전례표'].filter(Boolean).join(', ')+'.');
+  const pic = yms.filter(ym=>M[ym].img && M[ym].src==='xls'); if(pic.length) t.push((isAll ? pic.map(svYm).join(', ') : svMon(pic))+'은 엑셀 시트의 이미지를 읽어 셌습니다.');
   const no = isAll ? [] : cal.filter(ym=>!M[ym] && ym >= SV_SCHED_FROM);
   if(no.length && no.length<12) t.push(svMon(no)+'은 전례표를 저장하면 들어옵니다.');
   return t.join(' ');
@@ -5402,7 +5416,7 @@ function svSixHtml(M, yms, L){
   return `<div class="card"><h2>🌅 수요일·일요일 06시 미사 봉사</h2><div class="att-wrap" style="margin-top:10px"><table class="sv-tbl"><tr><th class="c">순위</th><th class="nm">이름</th><th class="r">일요일</th><th class="r">수요일</th><th>합계</th></tr>
     ${P.map(p=>`<tr><td class="c">${p.rank}</td><td class="nm">${esc(p.name)}</td><td class="r">${p.sun}</td><td class="r">${p.wed}</td><td><div class="sv-bar"><i style="width:${Math.round((p.sun+p.wed)/mx*56)}px"></i><b>${p.sun+p.wed}</b></div></td></tr>`).join('')}
     <tr class="total-row"><td></td><td class="nm">합계</td><td class="r">${P.reduce((a,p)=>a+p.sun,0)}</td><td class="r">${P.reduce((a,p)=>a+p.wed,0)}</td><td>${P.reduce((a,p)=>a+p.sun+p.wed,0)}</td></tr></table></div>
-    <p class="hint">일요일 ${D('sunD')}일, 수요일 ${D('wedD')}일을 셌습니다.${miss.length ? ' '+miss.map(svYm).join(', ')+'은 엑셀에 시간표가 이미지로만 있어 빠졌습니다.' : ''}</p></div>`;
+    <p class="hint">일요일 ${D('sunD')}일, 수요일 ${D('wedD')}일을 셌습니다.${miss.length ? ' '+miss.map(svYm).join(', ')+'은 날짜별 자료가 없어 빠졌습니다.' : ''}</p></div>`;
 }
 function svFactsHtml(M, yms, L, cmp, isAll, all, Y){
   const F = [], N = yms.length, rec = svRecord(M, yms);
@@ -5441,78 +5455,189 @@ function svFactsHtml(M, yms, L, cmp, isAll, all, Y){
   box.addEventListener('pointerleave', hide); box.addEventListener('focusout', hide); addEventListener('scroll', hide, true);
 })();
 
-/* 해설독서시간표 엑셀 읽기: 봉사통계(단원 × 월) + 수일06시 상세(날짜 × 단원).
-   월별 시트의 시간표 칸도 직접 세어, 통계 시트가 빠뜨린 봉사(집계 범위 밖 칸, 이름 오타, 명단에 없는 사람)를 찾아 알려 준다. */
-function svParseBook(wb){
-  const aoa = n => { const s = wb.SheetNames.find(x=>x.replace(/\s/g,'')===n); return s ? XLSX.utils.sheet_to_json(wb.Sheets[s], { header:1, raw:true, defval:null }) : null; };
-  const isNm = s => /^[가-힣]{2,5}$/.test(s), txt = v => String(v==null?'':v).trim();
-  const A = aoa('봉사통계'); if(!A) throw new Error("'봉사통계' 시트가 없습니다. 해설독서시간표 엑셀인지 확인해 주세요.");
-  const hi = A.findIndex(r=>txt(r[0])==='이름' && r.some(v=>/^\d{4}$/.test(txt(v))));
-  if(hi<0) throw new Error("'봉사통계' 시트에서 이름·월 줄을 찾지 못했습니다.");
-  const cols = A[hi].map((v,i)=>[txt(v), i]).filter(([v])=>/^2\d(0[1-9]|1[0-2])$/.test(v)).map(([v,i])=>({ i, sheet:v, ym:'20'+v.slice(0,2)+'-'+v.slice(2) }));
-  const out = {}, names = [];
-  cols.forEach(c=>{ out[c.ym] = { n:{} }; });
-  for(let r=hi+1; r<A.length && isNm(txt(A[r][0])); r++){
-    const n = txt(A[r][0]); names.push(n);
-    cols.forEach(c=>{ const v = Number(A[r][c.i]); if(v>0) out[c.ym].n[n] = v; });
-  }
-  Object.keys(out).forEach(ym=>{ if(!svSum(out[ym].n)) delete out[ym]; });
-  if(!Object.keys(out).length) throw new Error("'봉사통계' 시트에 숫자가 없습니다. 엑셀에서 한 번 열어 저장한 뒤 다시 올려 주세요.");
-  const B = aoa('수일06시상세');
-  if(B){
-    const h = B.findIndex(r=>txt(r[0])==='날짜'), nm = h<0 ? [] : B[h].map((v,i)=>[txt(v), i]).filter(([v,i])=>i>=5 && isNm(v));
-    for(let r=h+1; h>=0 && r<B.length; r++){
-      const ds = excelDateToStr(B[r][0]), k = { '일':'sun', '수':'wed' }[txt(B[r][1])], o = out[ds.slice(0,7)];
-      if(!ds || !k || !o) continue;
-      if(o.sunD===undefined) Object.assign(o, { sun:{}, wed:{}, sunD:0, wedD:0 });
-      o[k+'D']++;
-      nm.forEach(([n,i])=>{ const v = Number(B[r][i]); if(v>0) o[k][n] = (o[k][n]||0)+v; });
-    }
-  }
-  // 시간표 칸을 직접 센다
-  const fixes = [];
-  cols.forEach(c=>{
-    if(!out[c.ym] || !wb.Sheets[c.sheet]) return;
-    const cnt = {}; let seen = 0;
-    XLSX.utils.sheet_to_json(wb.Sheets[c.sheet], { header:1, raw:true, defval:null }).slice(2).forEach(row=>row.slice(0,9).forEach(v=>{
-      if(typeof v !== 'string') return;
-      const t = v.replace(/\s+/g,''), hit = names.filter(n=>t.includes(n));
-      if(!hit.length){
-        const w = t.replace(/^\d-/,''); if(!/^[가-힣]{3}$/.test(w) || /^(해설자|독서자)$/.test(w)) return;
-        const near = names.filter(n=>lev(hjJamo(n), hjJamo(w))<=1); hit.push(near.length===1 ? near[0] : w);
-      }
-      hit.forEach(n=>{ cnt[n] = (cnt[n]||0)+1; seen++; });
-    }));
-    if(seen < 30) return;   // 시간표가 이미지로만 있는 달
-    new Set([...Object.keys(cnt), ...Object.keys(out[c.ym].n)]).forEach(n=>{ const a = out[c.ym].n[n]||0, b = cnt[n]||0; if(a!==b) fixes.push({ ym:c.ym, n, a, b }); });
-  });
-  return { months:out, fixes };
+/* 해설독서시간표 엑셀 읽기: 달마다 있는 시트(2501, 2502 …)의 시간표를 직접 센다.
+   ① 시간표가 칸에 글자로 있으면 날짜·시간·이름을 읽고 ② 이미지로 들어 있으면 전례표 이미지처럼 글자를 인식하며
+   ③ 이미지도 못 읽으면 그 시트의 집계표(이름·회수)를 쓴다. 집계표가 있으면 견주어 다른 곳을 알려 준다. */
+const SV_NOTNAME = /해설|독서|복음|서간|시편|시간|회합|미사|전례|성모|주일|축일|부활|성탄|신심|기도|예식|만찬|본당|신부|수녀|없음/;
+const SV_SURNAME = '김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예경봉사부가복태목형피두감호음빈동온';
+const svIsName = s => /^[가-힣]{2,4}$/.test(s) && !SV_NOTNAME.test(s) && SV_SURNAME.includes(s[0]);
+let svRun = 0;
+function svSheetYm(name, file){
+  const ym = schedYmFromName(name); if(ym) return ym;
+  const m = String(name).match(/^\s*(\d{1,2})\s*월/), y = String(file||'').match(/20\d\d/);   // '4월' 시트는 파일 이름의 연도로
+  return m && y && +m[1]>=1 && +m[1]<=12 ? y[0]+'-'+String(+m[1]).padStart(2,'0') : '';
 }
+// 시트 한 장 → { toks:[{date, time, w}] 시간표의 글자들, list:{이름:회수} 집계표 }
+function svReadSheet(ws, ym){
+  const R = XLSX.utils.decode_range(ws['!ref'] || 'A1'), val = (r,c) => { const x = ws[XLSX.utils.encode_cell({r,c})]; return x && x.t!=='e' && x.v!==undefined && x.v!=='' ? x.v : null; };
+  const sq = v => typeof v==='string' ? v.replace(/\s+/g,'') : '';
+  let head = -1, from = [];
+  for(let r=R.s.r; r<=Math.min(R.e.r, R.s.r+15) && head<0; r++){
+    from = []; for(let c=R.s.c; c<=R.e.c; c++){ const i = SCHED_DOW.indexOf(sq(val(r,c)).replace(/요일$/,'')); if(i===from.length) from.push(c); }
+    if(from.length===7) head = r;
+  }
+  const list = {}, toks = [];
+  let end = -1;
+  if(head>=0){ const mg = (ws['!merges']||[]).find(m=>m.s.r===head && m.s.c===from[6]); end = mg ? mg.e.c : from[6] + (val(head, from[6]+1)===null ? 1 : 0); }
+  for(let r=R.s.r; r<=R.e.r; r++) for(let c=end+1; c<R.e.c; c++){ const n = sq(val(r,c)), k = val(r,c+1); if(typeof k==='number' && svIsName(n)) list[n] = (list[n]||0) + k; }
+  if(head<0) return { toks, list };
+  const cols = []; for(let c=from[0]; c<=end; c++) cols.push([c, from.filter(s=>s<=c).length-1]);
+  // 날짜만 있는 줄이 한 주의 시작이다: 날짜 숫자, '8월31일', '28(회합)'
+  const isDay = v => typeof v==='number' ? v>=1 : /^(\d{1,2}월\d{1,2}일|\d{1,2}(\(.*\))?)$/.test(sq(v));
+  const wk = []; for(let r=head+1; r<=R.e.r; r++){ const v = cols.map(([c])=>val(r,c)).filter(x=>x!==null); if(v.length && v.every(isDay)) wk.push(r); }
+  const dateOf = schedDateFn(ym, wk.length);
+  wk.forEach((r0, wi)=>cols.forEach(([c, dow])=>{
+    let time = ''; const date = dateOf(wi, dow), last = wi+1<wk.length ? wk[wi+1]-1 : R.e.r;
+    for(let r=r0+1; r<=last; r++){
+      const v = val(r,c); if(v===null) continue;
+      if(typeof v==='number'){ if(v>0 && v<1){ const m = Math.round(v*1440); time = String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); } continue; }
+      let t = sq(v); if(/^[*※]/.test(t)) continue;
+      t = t.replace(/\([^)]*\)?/g,'').replace(/(\d{1,2})(?:시(?:(\d{1,2})분|반)?|:(\d{2}))/, (a,h,m1,m2)=>{ time = h.padStart(2,'0')+':'+(/반$/.test(a) ? '30' : (m1||m2||'00').padStart(2,'0')); return ''; });
+      t = t.replace(/^(\d?독서자?|해설자?)[-.:]?/,'').replace(/^\d[-.)]/,'').replace(/^(\d?독서자?|해설자?)$/,'');
+      t.split(/[^가-힣]+/).filter(Boolean).forEach(w=>toks.push({ date, time, w }));
+    }
+  }));
+  return { toks, list };
+}
+// 시트마다 들어 있는 그림 파일: { 시트이름: [{path, bytes}] } (xlsx 만)
+function svSheetPics(wb){
+  const F = wb.files || {}, out = {};
+  const get = p => { const x = F[p] || F['/'+p]; return x && x.content ? (x.content instanceof Uint8Array ? x.content : new Uint8Array(x.content)) : null; };
+  const xml = p => { const b = get(p); return b ? new DOMParser().parseFromString(new TextDecoder().decode(b), 'text/xml') : null; };
+  const join = (base, t) => { if(t[0]==='/') return t.slice(1); const a = base.split('/').slice(0,-1); t.split('/').forEach(s=>{ if(s==='..') a.pop(); else if(s!=='.') a.push(s); }); return a.join('/'); };
+  const rels = p => { const i = p.lastIndexOf('/'), d = xml(p.slice(0,i+1)+'_rels/'+p.slice(i+1)+'.rels'), o = {}; if(d) [...d.getElementsByTagNameNS('*','Relationship')].forEach(e=>{ if(e.getAttribute('TargetMode')!=='External') o[e.getAttribute('Id')] = join(p, e.getAttribute('Target')); }); return o; };
+  const book = xml('xl/workbook.xml'); if(!book) return out;
+  const br = rels('xl/workbook.xml');
+  [...book.getElementsByTagNameNS('*','sheet')].forEach(s=>{
+    const p = br[s.getAttribute('r:id')]; if(!p) return;
+    const pics = Object.values(rels(p)).filter(t=>/drawings\/[^/]+\.xml$/.test(t)).flatMap(t=>Object.values(rels(t))).filter(t=>/\.(png|jpe?g|gif|bmp|webp)$/i.test(t));
+    out[s.getAttribute('name')] = [...new Set(pics)].map(path=>({ path, bytes:get(path) })).filter(x=>x.bytes);
+  });
+  return out;
+}
+function svParseBook(wb, file){
+  const sheets = [], seen = new Set(), pics = svSheetPics(wb);
+  wb.SheetNames.forEach(name=>{ const ym = svSheetYm(name, file); if(!ym || seen.has(ym) || !wb.Sheets[name]) return; seen.add(ym); sheets.push(Object.assign({ ym, name, pics: pics[name]||[] }, svReadSheet(wb.Sheets[name], ym))); });
+  if(!sheets.length) throw new Error('달마다 있는 시트(예: 2501, 2502)를 찾지 못했습니다. 해설독서시간표 엑셀인지 확인해 주세요.');
+  // 이름: 앱의 단원·탈단 단원 + 집계표의 이름 + 시간표에 세 번 넘게 나온 이름
+  const app = [...(S.roster||[]), ...[...(S.members||[]), ...(S.leftMembers||[])].map(m=>m.name), ...((S.schedLearn||{}).names||[])].map(n=>String(n||'').trim()).filter(n=>/^[가-힣]{2,5}$/.test(n));
+  const listed = new Set([...app, ...sheets.flatMap(s=>Object.keys(s.list))]), freq = {};
+  sheets.forEach(s=>s.toks.forEach(t=>{ freq[t.w] = (freq[t.w]||0)+1; }));
+  const known = new Set([...listed, ...Object.keys(freq).filter(w=>freq[w]>=3 && svIsName(w))]);
+  const typos = {}, news = {}, outs = [];
+  const who = w => {
+    if(known.has(w)) return [w];
+    const hit = [...known].filter(n=>n.length>2 && w.includes(n)); if(hit.length) return hit;
+    if(!/^[가-힣]{3}$/.test(w) || SV_NOTNAME.test(w)) return [];
+    const near = [...known].filter(n=>lev(hjJamo(n), hjJamo(w))<=1); if(near.length===1){ typos[w] = near[0]; return near; }
+    return svIsName(w) ? [w] : [];
+  };
+  const imp = { months:{}, from:{}, lists:{}, todo:[], imgs:{}, typos, news, outs, skip:[] };
+  sheets.sort((a,b)=>a.ym<b.ym?-1:1).forEach(s=>{
+    const L = []; s.toks.forEach(t=>who(t.w).forEach(name=>{ if(t.date) L.push({ date:t.date, time:t.time, name }); else outs.push([s.ym, name]); }));
+    if(svSum(s.list)) imp.lists[s.ym] = s.list;
+    if(L.length < 10 && s.pics.length){ imp.todo.push({ ym:s.ym, pics:s.pics }); return; }
+    if(L.length){ L.forEach(a=>{ if(!listed.has(a.name)) (news[a.name] = news[a.name]||{})[s.ym] = ((news[a.name]||{})[s.ym]||0)+1; }); imp.months[s.ym] = svCount(L); imp.from[s.ym] = 'cell'; }
+    else if(svSum(s.list)) svUseList(imp, s.ym, '');
+  });
+  imp.names = [...new Set([...known, ...Object.keys(news)])];
+  return imp;
+}
+function svUseList(imp, ym, why){ const L = imp.lists[ym]; if(L){ imp.months[ym] = { n:Object.assign({}, L) }; imp.from[ym] = 'list'; } if(why || !L) imp.skip.push([ym, why, !!L]); }
+async function svBigPic(pics){   // 시트의 그림 가운데 가장 큰 것 (묵주 같은 작은 장식 그림은 뺀다)
+  let best = null;
+  for(const p of pics){
+    const ext = p.path.split('.').pop().toLowerCase(), url = URL.createObjectURL(new Blob([p.bytes], { type:'image/'+(ext==='jpg'?'jpeg':ext) })), im = new Image();
+    im.src = url; try{ await im.decode(); }catch(e){ URL.revokeObjectURL(url); continue; }
+    const a = im.naturalWidth*im.naturalHeight;
+    if(Math.min(im.naturalWidth, im.naturalHeight) >= 400 && (!best || a > best.a)){ if(best) URL.revokeObjectURL(best.url); best = { url, a }; } else URL.revokeObjectURL(url);
+  }
+  return best && best.url;
+}
+function svImpClear(){ if(svImp) Object.values(svImp.imgs).forEach(d=>URL.revokeObjectURL(d.url)); svImp = null; svRun++; document.getElementById('sv-imp').innerHTML = ''; }
 async function svImportFile(input){
   const f = input.files[0], st = document.getElementById('sv-status'); if(!f) return;
-  const say = (t, c) => { st.textContent = t; st.style.color = c; };
-  svImp = null; document.getElementById('sv-imp').innerHTML = '';
+  const say = (t, c) => { st.textContent = t; st.style.color = c || 'var(--muted)'; };
+  svImpClear();
   if(!ensureXLSX('sv-status')){ input.value = ''; return; }
-  say('읽는 중...', 'var(--muted)');
-  try{ svImp = svParseBook(XLSX.read(new Uint8Array(await f.arrayBuffer()), { type:'array', cellDates:true })); }
+  const run = svRun, tool = {}; say('엑셀을 읽는 중…'); await new Promise(r=>setTimeout(r, 30));
+  let imp; try{ const buf = new Uint8Array(await f.arrayBuffer()); let wb; try{ wb = XLSX.read(buf, { type:'array', bookFiles:true }); }catch(e){ throw new Error('엑셀 파일을 열지 못했습니다.'); } imp = svParseBook(wb, f.name); }
   catch(e){ say('❌ '+e.message, 'var(--bad)'); input.value = ''; return; }
-  input.value = ''; say('', '');
-  const yms = Object.keys(svImp.months).sort(), tot = yms.reduce((a,ym)=>a+svSum(svImp.months[ym].n), 0), fx = svImp.fixes, add = fx.reduce((a,x)=>a+x.b-x.a, 0), old = yms.filter(ym=>svStore()[ym]).length;
-  document.getElementById('sv-imp').innerHTML = `<div class="sched-pick" style="margin-top:10px"><b>${svYm(yms[0])} ~ ${svYm(yms[yms.length-1])}</b>, ${yms.length}개월 · 모두 <b>${comma(tot)}회</b>를 읽었습니다.${old ? ' 이미 있는 '+old+'개월은 새 숫자로 바뀝니다.' : ''}
-    ${fx.length ? `<p style="margin:8px 0 4px">월별 시트의 시간표 칸을 직접 세어 보니 통계 시트와 <b>${fx.length}곳</b>이 다릅니다(합계 ${add>0?'+':''}${add}회). 통계 시트가 세지 못한 칸으로 보입니다.</p>
-      <ul>${fx.map(x=>`<li>${svYm(x.ym)} ${esc(x.n)}: 통계 ${x.a}회 → 시간표 ${x.b}회</li>`).join('')}</ul>` : ''}
-    <div class="row">${fx.length ? '<button class="btn btn-p" onclick="svImportSave(true)">시간표대로 바로잡아 저장</button><button class="btn" onclick="svImportSave(false)">통계 시트 숫자 그대로 저장</button>' : '<button class="btn btn-p" onclick="svImportSave(false)">저장</button>'}
-      <button class="btn" onclick="svImp=null;document.getElementById('sv-imp').innerHTML=''">취소</button></div></div>`;
+  input.value = '';
+  try{
+    for(let i=0; i<imp.todo.length && run===svRun; i++){
+      const q = imp.todo[i], at = '🖼 '+svYm(q.ym)+' 시트의 이미지 ('+(i+1)+'/'+imp.todo.length+') — ', url = await svBigPic(q.pics);
+      if(!url){ svUseList(imp, q.ym, ''); continue; }
+      try{
+        const r = await schedOcr(url, q.ym, t=>{ if(run===svRun) say(at+t); }, { roster:imp.names, tool });
+        if(schedFlatten(r.days).length < 10) throw new Error('이름을 거의 찾지 못했습니다');
+        imp.imgs[q.ym] = Object.assign(r, { url, imgW:r.W }); imp.from[q.ym] = 'img';
+      }catch(e){ URL.revokeObjectURL(url); svUseList(imp, q.ym, e.message||String(e)); }
+    }
+  } finally { if(tool.pp) tool.pp.close(); }
+  if(run!==svRun){ Object.values(imp.imgs).forEach(d=>URL.revokeObjectURL(d.url)); return; }
+  svImp = imp; svImpSums();
+  if(!Object.keys(imp.months).length){ svImpClear(); say('❌ 시트에서 시간표를 찾지 못했습니다.', 'var(--bad)'); return; }
+  say('✅ 다 읽었습니다. 아래를 확인하고 [저장]을 눌러 주세요', 'var(--ok)');
+  svImpRender();
 }
-function svImportSave(fix){
+// 이미지에서 읽은 달은 고친 이름으로 다시 센다
+function svImpSums(){
+  Object.keys(svImp.imgs).forEach(ym=>{ svImp.months[ym] = Object.assign(svCount(schedFlatten(svImp.imgs[ym].days)), { img:1 }); });
+  const M = svImp.months, fx = [];
+  Object.keys(M).sort().forEach(ym=>{ const L = svImp.lists[ym]; if(!L || svImp.from[ym]==='list') return; new Set([...Object.keys(L), ...Object.keys(M[ym].n)]).forEach(n=>{ const a = L[n]||0, b = M[ym].n[n]||0; if(a!==b) fx.push([ym, n, a, b]); }); });
+  svImp.diff = fx; svImp.total = Object.values(M).reduce((a,m)=>a+svSum(m.n), 0);
+}
+function svImpInfo(){   // 합계와 집계표 비교 (이름을 고치면 이 부분만 다시 그린다)
+  const I = svImp, d = I.diff, add = d.reduce((a,x)=>a+x[3]-x[2], 0);
+  document.getElementById('sv-imp-tot').textContent = comma(I.total);
+  Object.keys(I.imgs).forEach(ym=>{ const e = document.getElementById('sv-n-'+ym); if(e) e.textContent = svSum(I.months[ym].n); });
+  document.getElementById('sv-imp-diff').innerHTML = !d.length ? (Object.keys(I.lists).length ? '<p class="hint">엑셀의 집계표(이름·회수)와 모두 같습니다.</p>' : '')
+    : `<details style="margin-top:8px"><summary>엑셀의 집계표(이름·회수)와 다른 곳 ${d.length}곳 (합계 ${add>0?'+':''}${add}회)</summary><ul>${d.map(x=>`<li>${svYm(x[0])} ${esc(x[1])}: 집계표 ${x[2]}회 → 시간표 ${x[3]}회</li>`).join('')}</ul></details>`;
+}
+function svImpRender(){
+  const I = svImp, yms = Object.keys(I.months).sort(), old = yms.filter(ym=>svStore()[ym]).length, by = k => yms.filter(ym=>I.from[ym]===k), note = [];
+  const kinds = [['cell','시트의 시간표'],['img','시트의 이미지'],['list','집계표']].filter(([k])=>by(k).length).map(([k,t])=>t+' '+by(k).length+'개월');
+  const ty = Object.keys(I.typos); if(ty.length) note.push('오타로 보고 바로잡은 이름: '+ty.map(w=>w+' → '+I.typos[w]).join(', '));
+  const nw = Object.keys(I.news); if(nw.length) note.push('단원 명단과 집계표에 없던 이름: '+nw.map(n=>n+' '+svSum(I.news[n])+'회('+Object.keys(I.news[n]).map(svYm).join(', ')+')').join(', '));
+  const oc = {}; I.outs.forEach(([ym,n])=>{ const k = svYm(ym)+' 시트의 '+n; oc[k] = (oc[k]||0)+1; }); if(Object.keys(oc).length) note.push('그 달 날짜가 아닌 칸에 적혀 있어 세지 않은 이름: '+Object.keys(oc).map(k=>k+' '+oc[k]+'회').join(', '));
+  I.skip.forEach(([ym,why,l])=>note.push(svYm(ym)+' 시트: '+(why ? '이미지를 읽지 못했습니다('+why+'). ' : '시간표를 찾지 못했습니다. ')+(l ? '집계표의 회수를 썼습니다' : '세지 않았습니다')));
+  const mine = yms.filter(ym=>ym >= SV_SCHED_FROM && schedRec(ym)); if(mine.length) note.push(mine.map(svYm).join(', ')+'은 회의내용에 저장한 전례표를 먼저 씁니다');
+  const box = document.getElementById('sv-imp');
+  box.innerHTML = `<div class="sched-pick" style="margin-top:10px"><b>${svYm(yms[0])}${yms.length>1 ? ' ~ '+svYm(yms[yms.length-1]) : ''}</b>, ${yms.length}개월 · 모두 <b><span id="sv-imp-tot"></span>회</b>를 셌습니다 (${kinds.join(', ')}).${old ? ' 이미 있는 '+old+'개월은 새 숫자로 바뀝니다.' : ''}
+    ${Object.keys(I.imgs).sort().map(ym=>svRevHtml(ym, I.imgs[ym])).join('')}
+    <datalist id="sv-dl">${I.names.slice().sort((a,b)=>a.localeCompare(b,'ko')).map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    ${note.length ? `<ul style="margin-top:8px">${note.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>` : ''}<div id="sv-imp-diff"></div>
+    <div class="row" style="margin-top:10px"><button class="btn btn-p" onclick="svImportSave()">저장</button><button class="btn" onclick="svImpClear();document.getElementById('sv-status').textContent=''">취소</button></div></div>`;
+  svImpInfo();
+  box.querySelectorAll('[data-rev]').forEach(el=>schedCropFill(el, I.imgs[el.dataset.rev]));
+}
+// 이미지에서 읽은 달: 확실하지 않은 이름이 있는 미사만 그림과 나란히 보여 준다
+function svRevHtml(ym, D){
+  const uns = new Set(D.unsure||[]), at = {}, rows = []; D.boxes.forEach(b=>{ at[b.sid+':'+b.role] = b; });
+  Object.keys(D.days).sort().forEach(ds=>D.days[ds].forEach(s=>{
+    const w = new Date(...ds.split('-').map((v,i)=>i===1 ? v-1 : +v)).getDay(), ks = ['haesul','dok1', ...(s.dok2===null || s.dok2===undefined ? [] : ['dok2']), ...(s.extraDoks||[]).map((_,i)=>'x'+i)];
+    const tm = uns.has(s.id+':time') && (w===0 || w===3);   // 시간은 수·일 06시 통계에만 쓴다
+    if(!tm && !ks.some(k=>uns.has(s.id+':'+k))) return;
+    const inp = (k, v, ph, wd) => { const b = at[s.id+':'+k], why = (D.why||{})[s.id+':'+k];
+      return `<td>${b ? `<span class="se-crop" data-x="${b.x}" data-y="${b.y}" data-w="${b.w}" data-h="${b.h}"></span>` : ''}<input class="se-in${uns.has(s.id+':'+k)?' se-unsure':''}" data-ym="${ym}" data-sid="${esc(s.id)}" data-k="${k}" value="${esc(v||'')}" placeholder="${ph}" style="width:${wd}px"${k==='time'?'':' list="sv-dl"'}${why?` title="${esc(why)}"`:''}></td>`; };
+    rows.push(`<tr><td>${esc(schedDayTxt(ds))}</td>${inp('time', s.time, '10:00', 58)}${ks.map(k=>inp(k, schedNm(s,k), k==='haesul'?'해설':'독서', 74)).join('')}${inp('x'+(s.extraDoks||[]).length, '', '＋ 빠진 이름', 84)}</tr>`);
+  }));
+  return `<div style="margin-top:10px" data-rev="${ym}"><b>🖼 ${svYm(ym)}</b>: 시트의 이미지에서 <b><span id="sv-n-${ym}"></span>회</b>를 읽었습니다. ${rows.length ? '아래 '+rows.length+'개 미사의 <span class="se-unsure" style="padding:0 6px">노란 칸</span>만 그림과 견주어 보고, 다르면 고쳐 주세요.' : '모두 또렷하게 읽혔습니다.'}
+    ${D.note ? `<div class="hint">${esc(D.note)}</div>` : ''}${rows.length ? `<div class="tbl-scroll"><table class="se-tbl">${rows.join('')}</table></div>` : ''}</div>`;
+}
+document.getElementById('sv-imp').addEventListener('input', e=>{
+  const el = e.target.closest('.se-in'), D = el && svImp && svImp.imgs[el.dataset.ym]; if(!D) return;
+  const s = Object.values(D.days).flat().find(x=>x.id===el.dataset.sid); if(!s) return;
+  const v = el.value.trim(); if(el.dataset.k==='time') s.time = schedTime(v) || v; else schedSetNm(s, el.dataset.k, v);
+  el.classList.remove('se-unsure'); svImpSums(); svImpInfo();
+});
+function svImportSave(){
   if(!svImp) return;
-  if(fix) svImp.fixes.forEach(x=>{ if(x.b) svImp.months[x.ym].n[x.n] = x.b; else delete svImp.months[x.ym].n[x.n]; });
   if(!S.units || typeof S.units !== 'object') S.units = {};
-  const u = S.units.liturgy = S.units.liturgy || {};
+  const u = S.units.liturgy = S.units.liturgy || {}, n = Object.keys(svImp.months).length;
   u.serveStats = Object.assign({}, u.serveStats, svImp.months);
-  const n = Object.keys(svImp.months).length;
-  svImp = null; document.getElementById('sv-imp').innerHTML = '';
-  persist(); renderServe();
+  svImpClear(); persist(); renderServe();
   const st = document.getElementById('sv-status'); st.textContent = '✅ '+n+'개월 자료를 저장했습니다'; st.style.color = 'var(--ok)';
 }
 

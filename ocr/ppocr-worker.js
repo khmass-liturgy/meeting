@@ -112,7 +112,8 @@ async function read(img, boxes, names, forms, say){
       const r = await recRun(img, v), g = greedy(r), best = l => Math.max(-60, ...l.map(t=>ctcLogP(r, t)));
       if(g.score > o.score){ o.text2 = o.text; o.text = g.text; o.score = g.score; } else o.text2 = g.text;
       base += Math.max(-60, ctcLogP(r, g.text)); n++;
-      names.forEach((s,k)=>{ nm[k] += best([s, '1-'+s, '2-'+s]); });
+      const pre = (g.text.match(/^\s*[1-9]\s*[.,·)-]\s*(?=[가-힣])/)||[''])[0];   // '1.이름'·'3.이름' 처럼 앞에 붙은 번호
+      names.forEach((s,k)=>{ nm[k] += best(pre ? [s, '1-'+s, '2-'+s, pre+s] : [s, '1-'+s, '2-'+s]); });
       fk.forEach((f,k)=>{ fm[k] += best(forms[f]); });
       if(n === 1){
         const t = [...nm, ...fm].sort((p,q)=>q-p);
