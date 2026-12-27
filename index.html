@@ -247,6 +247,14 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .sv-col:hover,.sv-col:focus-visible{background:rgba(110,30,43,.06)}
 .sv-col i{position:relative;display:block;flex:0 1 20px;min-width:2px;border-radius:4px 4px 0 0}
 .sv-col i u{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11.5px;font-style:normal;text-decoration:none;color:var(--ink);font-weight:700;padding-bottom:2px}
+/* 막대 위 숫자: 칸이 좁으면(휴대폰·여러 해) 세워서 쓰고, 그래도 좁으면 가장 많은 달만 */
+.sv-col{container-type:inline-size;padding:0 1px}
+.sv-col .sv-prev u{font-weight:400;font-size:10.5px;color:var(--muted)}
+@container (max-width:46px){.sv-col.two i u{writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);font-size:10.5px;line-height:1;padding:3px 0 0}}
+@container (max-width:34px){.sv-col.pct i u{writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);font-size:10.5px;line-height:1;padding:3px 0 0}}
+@container (max-width:23px){.sv-col i u{writing-mode:vertical-rl;transform:translateX(-50%) rotate(180deg);font-size:10.5px;line-height:1;padding:3px 0 0}}
+@container (max-width:8.5px){.sv-col:not(.top) i u{display:none}}
+@media(max-width:560px){.sv-plot{margin-top:32px}}
 .sv-x{display:flex;margin-left:34px;font-size:11.5px;color:var(--muted)}
 .sv-x span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;overflow:visible;padding-top:4px}
 .sv-x b{font-weight:400}
@@ -262,6 +270,9 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .sv-tbl small{color:var(--muted);font-size:11px;font-weight:400}
 .sv-bar{display:flex;align-items:center;gap:6px;min-width:96px}
 .sv-bar i{display:block;height:10px;border-radius:0 4px 4px 0;background:#8E2A3C;flex:none}
+.sv-h3{font-size:15px;color:var(--wine);margin:16px 0 8px}
+#sv-att{scroll-margin-top:12px}
+@media screen and (max-width:560px){.sv-x .ev{padding:4px 1px 0;line-height:1.15;word-break:break-all;white-space:normal}}
 .sv-facts{list-style:none;display:grid;gap:7px;font-size:14px;line-height:1.6}
 @media print{
   .sv-plot i,.sv-legend i,.sv-tbl td,.sv-bar i,.sv-kpi{print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -269,6 +280,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   .sv-tbl{font-size:9.5px}.sv-tbl th,.sv-tbl td{padding:2px 3px}.sv-tbl th{font-size:9.5px}.sv-tbl .nm{position:static}.sv-tbl small{font-size:8.5px}
   .sv-bar{min-width:58px}.sv-tbl tr,.sv-kpi,.sv-chart{break-inside:avoid}
   #tab-stats .att-wrap{overflow:visible}
+  .sv-att{break-before:page}
 }
 #upd-banner{position:sticky;top:0;z-index:60;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;
   background:#F5C451;color:#3a2a00;padding:9px 16px;font-size:13.5px;line-height:1.5;box-shadow:0 2px 6px rgba(0,0,0,.15)}
@@ -628,7 +640,8 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   <div class="card">
     <div class="row" style="justify-content:space-between">
       <h2>📊 해설·독서 봉사 통계 <span class="pill" id="sv-title"></span></h2>
-      <button class="btn btn-sm no-print" onclick="window.print()">🖨 인쇄</button>
+      <span class="no-print"><button class="btn btn-sm" onclick="document.getElementById('sv-att').scrollIntoView({behavior:'smooth'})">🗓 출석 통계 보기</button>
+      <button class="btn btn-sm" onclick="window.print()">🖨 인쇄</button></span>
     </div>
     <div class="sv-years no-print" id="sv-years"></div>
     <p class="hint" id="sv-src"></p>
@@ -3676,14 +3689,16 @@ function renderAttStats(){
   const ty = document.getElementById('att-stats-year');
   const tm = document.getElementById('att-stats-member');
   if(!ty || !tm) return;
+  const h = attStatsHtml();
+  ty.innerHTML = h ? h.year : '<tr><td class="empty">아직 출석 기록이 없습니다. 위 출석부에 ○/✕를 기록하면 통계가 나옵니다.</td></tr>';
+  tm.innerHTML = h ? h.member : '';
+}
+// 연도별 요약 표와 단원별 표의 내용. 봉사통계 화면에서도 쓴다. more: 단원별 표 끝에 붙일 칸 { th, td(이름) }
+function attStatsHtml(more){
   const years = Object.keys(U().attendance||{})
     .filter(y=>/^\d{4}$/.test(y) && Object.values(U().attendance[y]||{}).some(r=>attStatOf(r).recorded>0))
     .sort();
-  if(!years.length){
-    ty.innerHTML = '<tr><td class="empty">아직 출석 기록이 없습니다. 위 출석부에 ○/✕를 기록하면 통계가 나옵니다.</td></tr>';
-    tm.innerHTML = '';
-    return;
-  }
+  if(!years.length) return null;
   // 1) 연도별 요약
   let yh = '<tr><th class="c">연도</th><th class="c">기록된 회의·행사</th><th class="c">기록된 인원</th><th class="c">회의당 평균 출석</th><th class="c">평균 출석률</th></tr>';
   let yb = years.map(y=>{
@@ -3698,13 +3713,12 @@ function renderAttStats(){
     const avg = keys.size ? (cnt/keys.size).toFixed(1) : '-';
     return `<tr><td class="c"><b>${y}년</b></td><td class="c">${keys.size}회</td><td class="c">${people}명</td><td class="c">${avg}명</td>${attPctCell(cnt, recorded)}</tr>`;
   }).join('');
-  ty.innerHTML = yh + yb;
   // 2) 단원별 × 연도별 (출석부 정렬 순서를 따르고, 명단에 없지만 기록이 남은 이름은 뒤에 붙인다)
   const names = attSortedNames();
   years.forEach(y=>Object.keys(U().attendance[y]||{}).forEach(n=>{
     if(!names.includes(n) && attStatOf(U().attendance[y][n]).recorded>0) names.push(n);
   }));
-  let mh = '<tr><th class="att-name">이름</th>' + years.map(y=>`<th class="c">${y}년</th>`).join('') + '<th class="c att-sum">전체</th></tr>';
+  let mh = '<tr><th class="att-name">이름</th>' + years.map(y=>`<th class="c">${y}년</th>`).join('') + '<th class="c att-sum">전체</th>' + (more ? more.th : '') + '</tr>';
   let mb = names.map(n=>{
     let tc = 0, tr = 0;
     const cells = years.map(y=>{
@@ -3714,9 +3728,9 @@ function renderAttStats(){
     }).join('');
     const total = attPctCell(tc, tr).replace('<td class="c"', '<td class="c att-sum"');
     const gone = U().roster.includes(n) ? '' : ` <span style="font-size:11px;color:var(--muted)">(${leftOf(n) ? '탈단' : '명단 없음'})</span>`;
-    return `<tr><td class="att-name">${esc(n)}${gone}</td>${cells}${total}</tr>`;
+    return `<tr><td class="att-name">${esc(n)}${gone}</td>${cells}${total}${more ? more.td(n) : ''}</tr>`;
   }).join('');
-  tm.innerHTML = mh + mb;
+  return { year: yh + yb, member: mh + mb };
 }
 function renderAttend(){
   renderAttStats();
@@ -5305,7 +5319,7 @@ function renderServe(){
   const body = document.getElementById('sv-body'); if(!body) return;
   const M = svData(), all = Object.keys(M).sort(), thisY = new Date().getFullYear();
   const dataYears = [...new Set(all.map(ym=>ym.slice(0,4)))];
-  const from = Math.min(2025, ...dataYears.map(Number)), to = Math.max(2028, thisY, ...dataYears.map(Number));
+  const span = [...dataYears, ...svAttYears()].map(Number), from = Math.min(2025, ...span), to = Math.max(2028, thisY, ...span);
   if(!svYear) svYear = dataYears.includes(String(thisY)) ? String(thisY) : dataYears[dataYears.length-1] || String(thisY);
   let btn = ''; for(let y=from; y<=to; y++) btn += `<button class="${svYear===String(y)?'on':''}" onclick="svPick('${y}')">${y}년</button>`;
   document.getElementById('sv-years').innerHTML = btn + `<button class="${svYear==='all'?'on':''}" onclick="svPick('all')">전체</button>`;
@@ -5315,7 +5329,7 @@ function renderServe(){
   document.getElementById('sv-title').textContent = !yms.length ? (isAll ? '전체' : Y+'년') : isAll ? svYm(yms[0])+' ~ '+svYm(yms[yms.length-1]) : Y+'년'+(yms.length<12 ? ' ('+yms.length+'개월)' : '');
   document.getElementById('sv-src').textContent = svSrcText(M, cal, yms, isAll);
   if(!yms.length){
-    body.innerHTML = `<div class="card"><p class="empty">${isAll ? '아직 통계 자료가 없습니다.' : Y+'년 자료가 아직 없습니다.'}<br>${isAll || Y<2027 ? '아래에서 해설독서시간표 엑셀을 불러오세요.' : '[회의내용]에서 그 달 전례표를 올려 이름을 확인하고 저장하면 여기에 자동으로 나옵니다.'}</p></div>`;
+    body.innerHTML = `<div class="card"><p class="empty">${isAll ? '아직 통계 자료가 없습니다.' : Y+'년 자료가 아직 없습니다.'}<br>${isAll || Y<2027 ? '아래에서 해설독서시간표 엑셀을 불러오세요.' : '[회의내용]에서 그 달 전례표를 올려 이름을 확인하고 저장하면 여기에 자동으로 나옵니다.'}</p></div>` + svAttHtml(isAll, Y, []);
     return;
   }
   const L = svPeople(M, yms), tot = yms.reduce((a,ym)=>a+svSum(M[ym].n), 0);
@@ -5325,7 +5339,7 @@ function renderServe(){
   const cmp = both.length ? { now:svPeople(M, both), prev:svPeople(M, both.map(prevOf)), part: both.length<12 ? svMon(both)+'끼리' : '' } : null;
   if(cmp){ cmp.a = cmp.prev.reduce((a,p)=>a+p.tot,0); cmp.b = cmp.now.reduce((a,p)=>a+p.tot,0); }
   body.innerHTML = svKpiHtml(M, yms, L, tot, cmp, Y) + svChartHtml(M, cal, isAll, prevOf, Y) + svMainHtml(M, cal, yms, L, cmp, isAll, prevOf, all, Y)
-    + svTopHtml(M, yms, L) + svSixHtml(M, yms, L) + svFactsHtml(M, yms, L, cmp, isAll, all, Y);
+    + svTopHtml(M, yms, L) + svSixHtml(M, yms, L) + svFactsHtml(M, yms, L, cmp, isAll, all, Y) + svAttHtml(isAll, Y, L);
 }
 function svSrcText(M, cal, yms, isAll){
   const span = src => { const L = yms.filter(ym=>M[ym].src===src); return L.length ? (isAll ? svYm(L[0])+(L.length>1 ? '~'+svYm(L[L.length-1]) : '') : svMon(L)) : ''; };
@@ -5361,10 +5375,10 @@ function svChartHtml(M, cal, isAll, prevOf, Y){
   const max = Math.max(...cal.map(v), ...(hasPrev ? cal.map(ym=>v(prevOf(ym))) : [0])), step = [5,10,20,25,50,100,200].find(s=>max/s<=5) || 500, top = Math.ceil(max/step)*step;
   let grid = ''; for(let g=step; g<=top; g+=step) grid += `<div class="g" style="bottom:${g/top*100}%"><em>${g}</em></div>`;
   const best = Math.max(...cal.map(v)), firstBest = cal.find(ym=>v(ym)===best);
-  const bar = (ym, cls, lab) => v(ym) ? `<i class="${cls}" style="height:${v(ym)/top*100}%">${lab ? `<u>${v(ym)}</u>` : ''}</i>` : '';
+  const bar = (ym, cls) => v(ym) ? `<i class="${cls}" style="height:${v(ym)/top*100}%"><u>${v(ym)}</u></i>` : '';
   const cols = cal.map(ym=>{
     const p = hasPrev ? prevOf(ym) : '', tip = [svYm(ym)+(M[ym] ? ' '+v(ym)+'회' : ' 자료 없음'), p && M[p] ? svYm(p)+' '+v(p)+'회' : '', M[ym] ? '최다 '+svTop3(M[ym])[0].names.join(', ')+' '+svTop3(M[ym])[0].c+'회' : ''].filter(Boolean).join('\n');
-    return `<div class="sv-col" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">${p ? bar(p,'sv-prev') : ''}${bar(ym,'sv-now',ym===firstBest)}</div>`;
+    return `<div class="sv-col${hasPrev ? ' two' : ''}${ym===firstBest ? ' top' : ''}" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">${p ? bar(p,'sv-prev') : ''}${bar(ym,'sv-now')}</div>`;
   }).join('');
   const x = cal.map(ym=>`<span>${isAll ? (ym.endsWith('-01') ? ym.slice(0,4) : '') : Number(ym.slice(5))+'<b>월</b>'}</span>`).join('');
   return `<div class="card sv-chart"><h2>📈 월별 봉사횟수</h2>${hasPrev ? `<div class="sv-legend"><span><i class="sv-prev"></i>${Y-1}년</span><span><i class="sv-now"></i>${Y}년</span></div>` : ''}
@@ -5440,6 +5454,56 @@ function svFactsHtml(M, yms, L, cmp, isAll, all, Y){
   const co = yms.filter(ym=>svTop3(M[ym])[0].names.length>1);
   if(co.length) F.push(`🤝 1위가 두 명 이상이던 달 ${co.length}번: ${co.map(svYm).slice(0,8).join(', ')}`);
   return `<div class="card"><h2>🎉 재미있는 통계</h2><ul class="sv-facts" style="margin-top:10px">${F.map(f=>`<li>${esc(f)}</li>`).join('')}</ul></div>`;
+}
+/* ── 출석 통계: 고른 해의 출석부(○·✕)를 봉사통계 화면에서 같이 보여 준다. 기준은 출석부와 같다(빈칸은 빼고 센다) ── */
+const SV_ATT = [...Array.from({length:12}, (_,i)=>[String(i+1), (i+1)+'월']), ['easter','부활'], ['christmas','성탄']];
+const svRate = (a, b) => Math.round(a/b*100);
+function svAtt(y){
+  const A = (S.attendance||{})[y] || {}, by = {}, P = [];
+  Object.keys(A).forEach(name=>{
+    const rec = A[name] || {}, s = attStatOf(rec); if(!s.recorded) return;
+    P.push({ name, rec, cnt:s.cnt, n:s.recorded });
+    SV_ATT.forEach(([k])=>{ if(rec[k]!=='O' && rec[k]!=='X') return; const b = by[k] = by[k] || { o:0, n:0, x:[] }; b.n++; if(rec[k]==='O') b.o++; else b.x.push(name); });
+  });
+  if(!P.length) return null;
+  P.sort((a,b)=> b.cnt/b.n - a.cnt/a.n || b.n-a.n || a.name.localeCompare(b.name,'ko'));
+  return { P, by, keys:SV_ATT.filter(([k])=>by[k]), cnt:P.reduce((a,p)=>a+p.cnt,0), n:P.reduce((a,p)=>a+p.n,0) };
+}
+function svAttYears(){ return Object.keys(S.attendance||{}).filter(y=>/^\d{4}$/.test(y) && svAtt(y)).sort(); }
+// L: 같은 기간의 봉사 횟수(svPeople). 출석률 옆에 나란히 보여 준다
+function svAttHtml(isAll, Y, L){
+  const head = t => `<h2 id="sv-att">🗓 출석 통계 <span class="pill">${t}</span></h2>`, served = {}; L.forEach(p=>served[p.name] = p.tot);
+  const sv = n => `<td class="r">${served[n] || 0}</td>`;
+  if(isAll){
+    const h = attStatsHtml({ th:'<th class="r">봉사 횟수</th>', td:sv });
+    return `<div class="card sv-att">${head('전체')}` + (!h ? '<p class="empty">아직 출석 기록이 없습니다. [출석부]에 ○·✕를 기록하면 여기에 나옵니다.</p></div>'
+      : `<div class="att-wrap" style="margin-top:10px"><table class="sv-tbl">${h.year}</table></div><h3 class="sv-h3">단원별 연도별 출석률과 봉사 횟수</h3><div class="att-wrap"><table class="sv-tbl">${h.member}</table></div>
+        <p class="hint">○출석·✕불참으로 기록된 칸만 셉니다(빈칸은 제외). 월례 회의와 부활·성탄 행사를 모두 포함합니다.</p></div>`);
+  }
+  const a = svAtt(String(Y)), b = svAtt(String(Y-1));
+  if(!a) return `<div class="card sv-att">${head(Y+'년')}<p class="empty">${Y}년 출석 기록이 아직 없습니다. [출석부]에 ○·✕를 기록하면 여기에 나옵니다.</p></div>`;
+  const pct = svRate(a.cnt, a.n), full = a.P.filter(p=>p.cnt===p.n && p.n===a.keys.length), T = [];
+  const tile = (t, v, s) => T.push(`<div class="sv-kpi"><span>${t}</span><b>${esc(v)}</b><span>${esc(s)}</span></div>`);
+  tile('평균 출석률', pct+'%', '출석 '+a.cnt+' · 불참 '+(a.n-a.cnt));
+  tile('회의·행사', a.keys.length+'회', '한 번에 평균 '+(a.cnt/a.keys.length).toFixed(1)+'명 출석');
+  if(b){ const p0 = svRate(b.cnt, b.n), d = pct-p0; tile('전년 대비', (d>0?'+':'')+d+'%p', p0+'% → '+pct+'%'); }
+  else { const r = Math.max(...a.keys.map(([k])=>a.by[k].o/a.by[k].n)); tile('출석률이 가장 높았던 때', a.keys.filter(([k])=>a.by[k].o/a.by[k].n===r).map(k=>k[1]).join(', '), Math.round(r*100)+'%'); }
+  tile('모두 출석한 단원', full.length+'명', full.length ? svNames(full) : a.keys.length+'회를 모두 나온 단원은 없습니다');
+  // 회의마다의 출석률
+  const show = SV_ATT.filter(([k])=>k.length<3 || a.by[k]);
+  const cols = show.map(([k,t])=>{ const r = a.by[k], tip = r ? [t+' '+svRate(r.o,r.n)+'%', '출석 '+r.o+'명 · 불참 '+(r.n-r.o)+'명', r.x.length ? '불참: '+r.x.join(', ') : ''].filter(Boolean).join('\n') : t+' 기록 없음';
+    return `<div class="sv-col pct" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}">${r ? `<i class="sv-now" style="height:${r.o/r.n*100}%"><u>${svRate(r.o,r.n)}%</u></i>` : ''}</div>`; }).join('');
+  const grid = [25,50,75,100].map(g=>`<div class="g" style="bottom:${g}%"><em>${g}%</em></div>`).join('');
+  // 단원별 표
+  const prev = {}; if(b) b.P.forEach(p=>prev[p.name] = p);
+  const mark = v => v==='O' ? '<td class="c att-O">○</td>' : v==='X' ? '<td class="c att-X">✕</td>' : '<td></td>';
+  const rows = a.P.map(p=>{ const r = svRate(p.cnt, p.n), q = prev[p.name];
+    return `<tr><td class="nm">${esc(p.name)}${svLeft(p.name)}</td>${a.keys.map(([k])=>mark(p.rec[k])).join('')}<td class="r">${p.cnt}/${p.n}</td><td><div class="sv-bar"><i style="width:${Math.round(r*0.56)}px"></i><b>${r}%</b></div></td>${b ? `<td class="r">${q ? svRate(q.cnt,q.n)+'%' : '-'}</td>` : ''}${sv(p.name)}</tr>`; }).join('');
+  return `<div class="card sv-att">${head(Y+'년')}<div class="sv-kpis" style="margin:12px 0 4px">${T.join('')}</div>
+    <h3 class="sv-h3">회의·행사별 출석률</h3><div class="sv-chart"><div class="sv-plot">${grid}<div class="sv-cols">${cols}</div></div><div class="sv-x">${show.map(([k,t])=>`<span${k.length<3 ? '' : ' class="ev"'}>${k.length<3 ? k+'<b>월</b>' : t}</span>`).join('')}</div></div>
+    <h3 class="sv-h3">단원별 출석과 봉사 횟수</h3><div class="att-wrap"><table class="sv-tbl"><tr><th class="nm">이름</th>${a.keys.map(([,t])=>`<th class="c">${t}</th>`).join('')}<th class="r">출석</th><th>출석률</th>${b ? `<th class="r">${Y-1}년</th>` : ''}<th class="r">봉사 횟수</th></tr>${rows}
+      <tr class="total-row"><td class="nm">출석 인원</td>${a.keys.map(([k])=>`<td class="c">${a.by[k].o}</td>`).join('')}<td class="r">${a.cnt}/${a.n}</td><td>${pct}%</td>${b ? `<td class="r">${svRate(b.cnt,b.n)}%</td>` : ''}<td class="r">${comma(a.P.reduce((t,p)=>t+(served[p.name]||0), 0))}</td></tr></table></div>
+    <p class="hint">출석부에 ○출석·✕불참으로 기록된 칸만 셉니다(빈칸은 제외). 봉사 횟수는 ${Y}년 해설·독서 횟수입니다.</p></div>`;
 }
 (function(){   // 막대에 마우스를 올리거나 누르면 그 달 숫자를 보여 준다
   const box = document.getElementById('sv-body'), tip = document.getElementById('sv-tip');
