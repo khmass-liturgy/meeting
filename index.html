@@ -255,6 +255,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <button data-cat="pastoral" onclick="showCat('pastoral')">사목평의회</button>
     <button data-cat="men" onclick="showCat('men')">남성총구역</button>
     <button data-cat="gu92" onclick="showCat('gu92')">9-2구역</button>
+    <button data-cat="angel" onclick="showCat('angel')">천사회</button>
     <button data-cat="calendar" onclick="showCat('calendar')">📅 일정</button>
   </nav>
   <nav id="main-nav" style="display:none">
@@ -410,7 +411,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <button class="btn btn-p" onclick="exportFinanceExcel()">엑셀 저장</button>
       <span class="status" id="finx-status"></span>
     </div>
-    <p class="hint">고른 기간의 회비 내역을 엑셀 파일 하나로 저장합니다. 시트는 다섯 개입니다: <b>회비 내역</b>(날짜순, 월별 소계·잔액), <b>월별 요약</b>(이월금·회비·빨랑카·후원금·기타 수입·지출·잔액), <b>지출 항목별</b>(매일미사·생미사·간식·커피·식사·경조사 등 월별), <b>단원별 합계</b>(단원마다 회비·빨랑카·후원금, 탈단 단원 포함), <b>선지출</b>(미지급·지급 내역).</p>
+    <p class="hint">고른 기간의 회비 내역을 엑셀 파일 하나로 저장합니다. 시트는 다섯 개입니다: <b>회비 내역</b>(날짜순, 월별 소계·잔액), <b>월별 요약</b>(이월금·회비·빨랑카·후원금·기타 수입·지출·잔액), <b>지출 항목별</b>(매일미사·생미사·간식·커피·식사·경조사 등 월별), <b><span class="w-mem">단원</span>별 합계</b>(사람마다 회비·빨랑카·후원금, <span class="w-left">탈단</span> <span class="w-mem">단원</span> 포함), <b>선지출</b>(미지급·지급 내역).</p>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between">
@@ -453,7 +454,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <tfoot id="adv-foot"></tfoot>
     </table>
     </div>
-    <p class="hint">단원이 <b>자기 돈으로 먼저 내고 아직 회비에서 돌려받지 못한 돈</b>을 적어 둡니다. 아직 회비가 나간 것이 아니므로 위 잔액에서는 빼지 않고, <b>미지급 선지출</b>로 따로 보여 줍니다. 돌려준 뒤 [지급 처리]를 누르면 회비 내역의 지출과 이어집니다. 엑셀을 다시 올려도 선지출 기록은 지워지지 않고, 엑셀에 같은 지급이 있으면 하나로 맞춥니다.</p>
+    <p class="hint"><span class="w-mem">단원</span>이 <b>자기 돈으로 먼저 내고 아직 회비에서 돌려받지 못한 돈</b>을 적어 둡니다. 아직 회비가 나간 것이 아니므로 위 잔액에서는 빼지 않고, <b>미지급 선지출</b>로 따로 보여 줍니다. 돌려준 뒤 [지급 처리]를 누르면 회비 내역의 지출과 이어집니다. 엑셀을 다시 올려도 선지출 기록은 지워지지 않고, 엑셀에 같은 지급이 있으면 하나로 맞춥니다.</p>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between">
@@ -465,11 +466,19 @@ td input{width:100%;border:none;padding:2px;background:transparent}
         <button class="btn btn-sm" onclick="duesYear(1)">▶</button>
       </div>
     </div>
+    <div id="dues-names" class="no-print" style="display:none;margin-top:10px">
+      <div class="row">
+        <input type="text" id="dn-name" placeholder="회원 이름 (여러 명은 쉼표로)" style="flex:1;min-width:160px;max-width:360px" onkeydown="if(event.key==='Enter' && !event.isComposing)addDuesNames()">
+        <button class="btn btn-p" onclick="addDuesNames()">＋ 회원 추가</button>
+        <span class="status" id="dn-status"></span>
+      </div>
+      <p class="hint" style="margin:4px 0 0">여기에 넣은 이름으로 아래 표를 만듭니다. 그만둔 회원은 이름 옆 ✕를 누르세요(입금한 적이 있으면 지난 입금은 그 이름으로 남습니다).</p>
+    </div>
     <div style="overflow-x:auto;margin-top:10px">
     <table id="dues-table"></table>
     </div>
     <div id="dues-cats"></div>
-    <p class="hint">입금 내역의 <b>내용에 단원 이름이 포함된 <span class="dues-unit">5,000원</span> 단위 입금</b>(건당 <span class="dues-max">60,000원</span> 이하)을 회비로 자동 집계합니다. 내용에 <b>빨랑카·후원·찬조·기부·헌금</b> 등이 들어 있거나, 단원 이름이 있지만 <span class="dues-unit">5,000원</span> 단위가 아닌 입금은 <b>빨랑카·후원금</b> 칸에 따로 모읍니다. 탈단 단원의 지난 입금도 그 이름으로 집계됩니다. 잘못 집계된 건은 회비 내역에서 내용을 수정하면 반영됩니다.</p>
+    <p class="hint">입금 내역의 <b>내용에 <span class="w-mem">단원</span> 이름이 포함된 <span class="dues-unit">5,000원</span> 단위 입금</b>(건당 <span class="dues-max">60,000원</span> 이하)을 회비로 자동 집계합니다. 내용에 <b>빨랑카·후원·찬조·기부·헌금</b> 등이 들어 있거나, <span class="w-mem">단원</span> 이름이 있지만 <span class="dues-unit">5,000원</span> 단위가 아닌 입금은 <b>빨랑카·후원금</b> 칸에 따로 모읍니다. <span class="w-left">탈단</span> <span class="w-mem">단원</span>의 지난 입금도 그 이름으로 집계됩니다. 잘못 집계된 건은 회비 내역에서 내용을 수정하면 반영됩니다.</p>
   </div>
 </section>
 
@@ -599,7 +608,7 @@ let S = {
   events: {},        // 일정 달력: { id: {date,start,end,group,title,place,memo,gid,dirty,...} } — 아래 '일정 달력' 참고
   evDel: {},         // 구글에서도 지워야 할 일정 id
   gcal: {},          // 구글 캘린더 동기화 설정 { clientId, calId }
-  units: {},         // 같은 형식의 다른 단체(9-2구역 등): { 키: {meetings, suggestions, members, leftMembers, attendance, roster, eventDates} }
+  units: {},         // 같은 형식의 다른 단체(9-2구역·천사회 등): { 키: {meetings, suggestions, finance, members, leftMembers, attendance, roster, eventDates…} }
   advances: [],      // 선지출(단원이 먼저 낸 돈): [{ id, date, who, desc, amt, paid:'' 또는 지급일 }]
   schedLearn: {},    // 전례표 이름 읽기에서 배운 것: { fix:{'잘못읽은이름>바른이름':횟수}, names:[명부에 없어 직접 쓴 이름] }
   scheds: {}         // 전례표: 시간표 작성기에서 가져온 사본 { "YYYY-MM": {days:{날짜:[슬롯]}, src, toolSavedAt, importedAt} }
@@ -796,7 +805,7 @@ function ensureXLSX(statusId){
 let curCat = 'liturgy', curLitTab = 'meeting';
 /* ── 같은 형식(회의내용·건의사항·명부·출석부)을 쓰는 단체 ──
    전례단 자료는 예전처럼 S 맨 위(S.meetings, S.members…)에, 다른 단체는 S.units[키] 안에 같은 모양으로 둔다.
-   화면 코드는 U() 로 '지금 보고 있는 단체'의 자료를 쓴다. (전례표·시간표 명단은 전례단만)
+   tabs: 그 단체에 보일 작은 탭. 화면 코드는 U() 로 '지금 보고 있는 단체'의 자료를 쓴다. (전례표·시간표 명단은 전례단만)
    panel: 회의내용 탭을 자기 화면(#tab-키, 회의록은 S.groups[키])으로 쓰는 단체. 나머지 탭만 같이 쓴다. */
 const UNITS = {
   liturgy: { label:'전례단',  meetTitle:'정기회의', memberWord:'단원',   place:'마테오방', dayFn: fourthTuesday, dayText:'넷째 화요일',
@@ -804,8 +813,13 @@ const UNITS = {
   men:     { label:'남성총구역', meetTitle:'정기회의', memberWord:'단원', place:'',       dayFn: firstSunday,   dayText:'첫째 일요일',
              tabs:['meeting','finance','member','attend'], events:false, panel:'men' },
   gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', place:'',        dayFn: null,          dayText:'',
-             tabs:['meeting','suggest','member','attend'], events:false }
+             tabs:['meeting','suggest','member','attend'], events:false },
+  angel:   { label:'천사회',  meetTitle:'회의',     memberWord:'회원', leftWord:'탈퇴', place:'',   dayFn: null,       dayText:'',
+             tabs:['meeting','suggest','finance'], events:false }
 };
+const leftWord = () => UNIT().leftWord || '탈단';
+// 명부 메뉴가 없는 단체(천사회)는 회비관리 화면에서 회비 낼 사람의 이름을 바로 넣고 뺀다 (roster / leftMembers 에 저장)
+const duesOwnNames = () => !UNIT().tabs.includes('member');
 let curUnit = 'liturgy';
 // 공용 회의록 화면(#tab-meeting)이 보여 주는 단체. panel 단체로 옮겨가도 바뀌지 않아, 쓰던 글과 올리던 파일이 그대로 그 단체에 남는다.
 let meetUnit = 'liturgy';
@@ -847,6 +861,10 @@ function applyUnitUI(){
   show('#sched-card', lit);
   show('[onclick="fetchRoster()"], #att-git-hint, #dues-fixed', lit);
   show('#dues-set', !lit);
+  show('#dues-names', duesOwnNames());
+  document.querySelectorAll('.w-mem').forEach(e=>{ e.textContent = u.memberWord; });
+  document.querySelectorAll('.w-left').forEach(e=>{ e.textContent = leftWord(); });
+  set('dn-status', '');
   ['fin-status','finx-status','mb-status','att-status'].forEach(id=>set(id, ''));   // 앞 단체에서 나온 안내 지우기
 }
 // 단체를 바꾸면 그 단체 자료로 화면을 다시 그린다
@@ -867,7 +885,7 @@ function showTab(id){
 function showCat(cat){
   curCat = cat;
   document.querySelectorAll('#cat-nav button').forEach(b=>b.classList.toggle('on', b.dataset.cat===cat));
-  const lit = !!UNITS[cat];   // 전례단·남성총구역·9-2구역: 아래에 작은 탭(회의내용·회비관리…)
+  const lit = !!UNITS[cat];   // 전례단·남성총구역·9-2구역·천사회: 아래에 작은 탭(회의내용·회비관리…)
   if(lit && cat !== curUnit){ curUnit = cat; applyUnitUI(); renderUnit(); }
   else if(lit) applyUnitUI();
   document.getElementById('main-nav').style.display = lit ? 'flex' : 'none';
@@ -2890,7 +2908,7 @@ function exportFinanceExcel(){
   let pd = 0, pg = 0;
   NS.active.concat(NS.left).forEach(n=>{
     const b = byName[n]; if(!b) return;
-    per.push([n, NS.left.includes(n) ? '탈단' : '', b.dues, b.gift, b.dues + b.gift]);
+    per.push([n, NS.left.includes(n) ? leftWord() : '', b.dues, b.gift, b.dues + b.gift]);
     pd += b.dues; pg += b.gift;
   });
   if(loose.duesN) per.push([`이름 확인 안 됨·겹침 (${loose.duesN}건)`, '회비 형태', loose.dues, 0, loose.dues]);
@@ -2918,7 +2936,7 @@ function exportFinanceExcel(){
   XLSX.utils.book_append_sheet(wb, sheet(detail, [12,7,13,36,12,12,13], 4), '회비 내역');
   XLSX.utils.book_append_sheet(wb, sheet(sumRows, [12,12,12,14,11,12,12,13,18], 1), '월별 요약');
   XLSX.utils.book_append_sheet(wb, sheet(expRows, [12, ...EXP_KEYS.map(()=>13), 12], 1), '지출 항목별');
-  XLSX.utils.book_append_sheet(wb, sheet(per, [24,10,12,14,12], 2), '단원별 합계');
+  XLSX.utils.book_append_sheet(wb, sheet(per, [24,10,12,14,12], 2), UNIT().memberWord+'별 합계');
   XLSX.utils.book_append_sheet(wb, sheet(advS, [13,13,36,12,9,12], 3), '선지출');
   const fname = UNIT().label + (from===to ? `_회비_${from}.xlsx` : `_회비_${from}_${to}.xlsx`);
   XLSX.writeFile(wb, fname);
@@ -2932,6 +2950,32 @@ function setDuesAmt(v){
   v = Math.round(Number(v||0));
   if(!(v >= 100)){ alert('월회비는 100원 이상으로 입력하세요'); renderDues(); return; }
   U().duesAmt = v; persist(); renderDues(); renderFinFoot();
+}
+/* 명부 메뉴가 없는 단체의 회원 이름 넣기·빼기 */
+function addDuesNames(){
+  if(!duesOwnNames()) return;
+  const el = document.getElementById('dn-name'), st = document.getElementById('dn-status'), u = U();
+  const list = [...new Set(el.value.split(/[,，、\n]/).map(n=>n.replace(/\s+/g,' ').trim()).filter(Boolean))];
+  if(!list.length){ alert('이름을 입력하세요'); return; }
+  const add = list.filter(n=>!u.roster.includes(n)), dup = list.filter(n=>u.roster.includes(n));
+  if(add.length){
+    u.leftMembers = u.leftMembers.filter(m=>!add.includes(m.name));   // 다시 들어온 회원
+    u.roster.push(...add);
+    persist(); renderFinance(); renderDues();
+  }
+  el.value = '';
+  st.textContent = (add.length ? '✅ '+add.length+'명 추가' : '') + (dup.length ? (add.length?' · ':'')+'이미 있는 이름: '+dup.join(', ') : '');
+  st.style.color = add.length ? 'var(--ok)' : 'var(--bad)';
+}
+function removeDuesName(name){
+  const u = U(); if(!duesOwnNames() || !u.roster.includes(name)) return;
+  const classify = makeIncomeClassifier(duesNameSets().all);
+  const paid = Object.values(u.finance).some(f=>((f||{}).rows||[]).some(r=>r.type==='수입' && classify(r).who.includes(name)));
+  if(!confirm(name+' 님을 회원 명단에서 뺄까요?'+(paid ? '\n\n지난 입금은 이 이름으로 계속 집계되고 표에 (탈퇴)로 표시됩니다. 다시 추가하면 회원으로 돌아옵니다.' : ''))) return;
+  u.roster = u.roster.filter(n=>n!==name);
+  if(paid && !leftOf(name)) u.leftMembers.push({ name, left:fmtDate(new Date()), reason:'' });
+  document.getElementById('dn-status').textContent = '';
+  persist(); renderFinance(); renderDues();
 }
 let duesY = new Date().getFullYear();
 function duesYear(d){ duesY += d; renderDues(); }
@@ -3051,7 +3095,7 @@ function renderDues(){
   document.getElementById('dues-amt').value = DU;
   document.querySelectorAll('.dues-unit').forEach(e=>{ e.textContent = comma(DU)+'원'; });
   document.querySelectorAll('.dues-max').forEach(e=>{ e.textContent = comma(DU*12)+'원'; });
-  if(!NS.all.length){ el.innerHTML='<tr><td class="empty">단원 명단이 없습니다. 단원 관리에서 등록하면 이름별로 집계됩니다.</td></tr>'; renderDuesCats(makeIncomeClassifier([])); return; }
+  if(!NS.all.length){ el.innerHTML='<tr><td class="empty">'+(duesOwnNames() ? '회원 이름이 없습니다. 위에서 이름을 추가하면 이름별로 집계됩니다.' : '단원 명단이 없습니다. 단원 관리에서 등록하면 이름별로 집계됩니다.')+'</td></tr>'; renderDuesCats(makeIncomeClassifier([])); return; }
   const classify = makeIncomeClassifier(NS.all);
   const byName = {}, giftBy = {}, ambiguous = [], unmatched = [], giftNoName = [];
   Object.keys(U().finance).forEach(ym=>{
@@ -3075,7 +3119,7 @@ function renderDues(){
     const ly = leftYear(leftOf(n));
     return ly !== null && ly >= duesY;
   });
-  const names = NS.active.concat(leftShown);
+  const names = NS.active.concat(leftShown), own = duesOwnNames();
   const md = r => String(r.date||'').slice(5);
   const sum = list => (list||[]).reduce((a,r)=>a+Number(r.amt||0),0);
   let head = '<tr><th>이름</th><th class="r">회비 납부액</th><th class="r">빨랑카·후원금</th><th class="c">개월수</th><th class="c">상태</th><th>입금 내역</th></tr>';
@@ -3087,10 +3131,10 @@ function renderDues(){
     const isLeft = !NS.active.includes(name);
     const months = paid / DU;
     const stat = months>=12 ? `<span style="color:var(--ok);font-weight:700">완납${months>12?` (+${months-12})`:''}</span>`
-      : months>0 ? months+'개월' : isLeft ? '<span style="color:var(--muted)">탈단</span>' : '<span style="color:var(--bad)">미납</span>';
+      : months>0 ? months+'개월' : isLeft ? '<span style="color:var(--muted)">'+leftWord()+'</span>' : '<span style="color:var(--bad)">미납</span>';
     const detail = mine.map(r=>`${md(r)} ${comma(r.amt)}`)
       .concat(gifts.map(r=>`후원 ${md(r)} ${comma(r.amt)}`)).join(', ');
-    return `<tr${isLeft?' style="background:#F6F3EE"':''}><td class="att-name">${esc(name)}${isLeft?' <span style="font-size:11px;color:var(--muted)">(탈단)</span>':''}</td>
+    return `<tr${isLeft?' style="background:#F6F3EE"':''}><td class="att-name">${esc(name)}${isLeft?` <span style="font-size:11px;color:var(--muted)">(${leftWord()})</span>`:''}${own && !isLeft?` <button class="btn btn-sm btn-danger no-print" style="padding:0 6px" data-n="${esc(name)}" onclick="removeDuesName(this.dataset.n)" title="회원 명단에서 빼기">✕</button>`:''}</td>
       <td class="r">${comma(paid)}</td>
       <td class="r" style="color:var(--blue)">${gift?comma(gift):''}</td>
       <td class="c">${months||''}</td><td class="c">${stat}</td>
@@ -3111,7 +3155,7 @@ function renderDues(){
   }
   if(unmatched.length){
     const txt = unmatched.map(r=>`${md(r)} ${comma(r.amt)}원 ${r.desc}`).join(', ');
-    extra += `<tr><td colspan="6" style="font-size:12px;color:var(--muted)">이름이 확인되지 않은 ${comma(DU)}원 단위 입금 ${unmatched.length}건: ${esc(txt)} — 탈단한 단원이면 단원관리의 '탈단 단원'에 등록하면 그 이름으로 집계됩니다.</td></tr>`;
+    extra += `<tr><td colspan="6" style="font-size:12px;color:var(--muted)">이름이 확인되지 않은 ${comma(DU)}원 단위 입금 ${unmatched.length}건: ${esc(txt)} — ${own ? '위에서 회원 이름을 추가하면' : "탈단한 단원이면 단원관리의 '탈단 단원'에 등록하면"} 그 이름으로 집계됩니다.</td></tr>`;
   }
   el.innerHTML = head + body + foot + extra;
   renderDuesCats(classify);
@@ -4243,6 +4287,7 @@ const CAL_GROUPS = {
   pastoral: { label:'사목평의회', color:'#2B6CB0' },
   men:      { label:'남성총구역', color:'#2F855A' },
   gu92:     { label:'9-2구역',   color:'#6B46C1' },
+  angel:    { label:'천사회',     color:'#C05299' },
   etc:      { label:'기타',       color:'#B7791F' }
 };
 const CAL_TZ = 'Asia/Seoul';
@@ -4290,7 +4335,7 @@ function calRegular(ym){
     const rec = grp(k).meetings[ym];
     out.push({ date: (rec && rec.date) || fmtDate(GROUPS[k].fn(p[0],p[1])), group:k, title:GROUPS[k].label+' 정기회의' });
   });
-  // 정해진 모임 날이 없는 단체(9-2구역 등)는 회의록에 날짜를 적은 달만 보여 준다
+  // 정해진 모임 날이 없는 단체(9-2구역·천사회)는 회의록에 날짜를 적은 달만 보여 준다
   Object.keys(UNITS).filter(k=>k!=='liturgy' && !UNITS[k].panel).forEach(k=>{
     const rec = ((S.units||{})[k] && S.units[k].meetings || {})[ym];
     if(rec && rec.date) out.push({ date: rec.date, group: CAL_GROUPS[k] ? k : 'etc', title: UNITS[k].label+' '+UNITS[k].meetTitle });
