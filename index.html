@@ -141,6 +141,8 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .tbl-scroll{overflow-x:auto}
 .fin-bal{color:#5c4a35;font-variant-numeric:tabular-nums;background:#FCFAF5}
 .fin-bal.neg{color:var(--bad);font-weight:600}
+@keyframes finMoved{from{background:#FFE9A8}to{background:transparent}}
+#fin-body tr.fin-moved td{animation:finMoved 2.2s ease-out}
 .total-row td{background:#FBF4E4;font-weight:700}
 .month-nav{display:flex;align-items:center;gap:10px}
 .month-nav b{font-family:'Noto Serif KR',serif;font-size:18px;color:var(--wine);min-width:120px;text-align:center}
@@ -498,7 +500,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <tfoot id="fin-foot"></tfoot>
     </table>
     </div>
-    <p class="hint">잔액 열은 <b>이월금에서 시작해 위에서부터 한 줄씩 더하고 뺀 누적 잔액</b>입니다(통장과 같은 방식). 표에 보이는 순서대로 계산하므로 날짜를 뒤섞어 입력하면 순서도 그대로 반영됩니다. 다음 달 이월금은 이번 달 마지막 잔액으로 자동 계산됩니다(직접 수정하면 그 값이 우선).</p>
+    <p class="hint">내역은 <b>날짜순</b>으로 보입니다. 항목을 추가하거나 날짜를 고치면 그 줄이 제자리로 옮겨 갑니다. 잔액 열은 <b>이월금에서 시작해 위에서부터 한 줄씩 더하고 뺀 누적 잔액</b>입니다(통장과 같은 방식). 다음 달 이월금은 이번 달 마지막 잔액으로 자동 계산됩니다(직접 수정하면 그 값이 우선).</p>
   </div>
   <div class="card" id="adv-card">
     <div class="row" style="justify-content:space-between">
@@ -2540,20 +2542,47 @@ function setCarry(v){
   f.carry = (v==='') ? null : Number(v);
   persist(); renderFinance();
 }
+/* 회비 내역은 언제나 날짜순으로 보여 준다 (같은 날은 저장된 차례, 날짜가 빈 줄은 맨 아래).
+   저장된 줄의 차례는 바꾸지 않는다: 화면을 여는 것만으로 자료가 바뀌면 두 기기를 합칠 때
+   이 기기가 고친 것으로 보여 다른 기기에서 고친 내역을 덮어쓴다. 그래서 줄 번호의 차례만 정한다. */
+function finOrder(rows){
+  const d = i => String((rows[i]||{}).date||'') || '9999';
+  return rows.map((r,i)=>i).sort((a,b)=> d(a)<d(b) ? -1 : d(a)>d(b) ? 1 : a-b);
+}
+function finSorted(ym){ const rows = (U().finance[ym]||{}).rows || []; return finOrder(rows).map(i=>rows[i]); }
 function addFinRow(){
-  getFin(finYM).rows.push({ date: finYM+'-01', type:'수입', desc:'', amt:0 });
+  const rows = getFin(finYM).rows;
+  rows.push({ date: finYM+'-01', type:'수입', desc:'', amt:0 });
   persist(); renderFinance(); renderDues();
+  finShowRow(rows.length-1);
 }
 function updFin(i,k,v){
   const f = getFin(finYM);
   f.rows[i][k] = (k==='amt') ? Number(v||0) : v;
-  persist(); renderFinBalances(); renderDues();
+  persist();
+  if(k==='date') finReorder(i);
+  renderFinBalances(); renderDues();
 }
-/* 이월금에서 시작해 표에 보이는 순서대로 누적한 줄별 잔액 */
+/* 날짜를 고친 줄을 제자리로 옮긴다. 그 줄은 그대로 두고 다른 줄을 위아래로 옮겨서,
+   날짜를 글쇠로 치는 도중에도 입력칸에서 커서가 빠지지 않게 한다. */
+function finReorder(i){
+  const tb = document.getElementById('fin-body'), tr = {};
+  tb.querySelectorAll('tr[data-i]').forEach(x=>{ tr[x.dataset.i] = x; });
+  const was = [...tb.children].indexOf(tr[i]), ord = finOrder(getFin(finYM).rows), at = ord.indexOf(i);
+  if(!tr[i] || was===at) return;
+  ord.forEach((j,n)=>{ if(n<at) tb.insertBefore(tr[j], tr[i]); else if(n>at) tb.appendChild(tr[j]); });
+  finShowRow(i);
+}
+// 새로 넣거나 자리를 옮긴 줄이 어디 있는지 보이게 하고 잠깐 색을 넣는다
+function finShowRow(i){
+  const x = document.querySelector('#fin-body tr[data-i="'+i+'"]'); if(!x) return;
+  x.classList.remove('fin-moved'); void x.offsetWidth; x.classList.add('fin-moved');
+  x.scrollIntoView({ block:'nearest' });
+}
+/* 이월금에서 시작해 표에 보이는 순서(날짜순)대로 누적한 줄별 잔액 */
 function finRunningBalances(){
-  const rows = (U().finance[finYM] || {}).rows || [];
   let bal = carryOf(finYM);
-  return rows.map(r=>{
+  return finSorted(finYM).map(r=>{
     bal += (r.type==='지출' ? -1 : 1) * Number(r.amt||0);
     return bal;
   });
@@ -2758,16 +2787,16 @@ function renderFinance(){
     tb.innerHTML = '<tr><td colspan="6" class="empty">내역이 없습니다. 엑셀 업로드 또는 ＋ 항목 추가</td></tr>';
   } else {
     const bals = finRunningBalances();
-    tb.innerHTML = f.rows.map((r,i)=>`
-      <tr>
+    tb.innerHTML = finOrder(f.rows).map((i,n)=>{ const r = f.rows[i]; return `
+      <tr data-i="${i}">
         <td><input type="date" value="${esc(r.date)}" onchange="updFin(${i},'date',this.value)"></td>
         <td class="c"><select onchange="updFin(${i},'type',this.value)" style="border:none;background:transparent">
           <option ${r.type==='수입'?'selected':''}>수입</option><option ${r.type==='지출'?'selected':''}>지출</option></select></td>
         <td><input value="${esc(r.desc)}" onchange="updFin(${i},'desc',this.value)">${!r.advAuto && advOfRow(r).length ? `<div style="font-size:11.5px;color:var(--muted)">🧾 선지출 지급: ${esc(advOfRow(r).map(a=>a.who+' · '+a.desc).join(', '))}</div>` : ''}</td>
         <td class="r"><input type="number" value="${r.amt}" style="text-align:right" onchange="updFin(${i},'amt',this.value)"></td>
-        <td class="r fin-bal${bals[i]<0?' neg':''}">${comma(bals[i])}</td>
+        <td class="r fin-bal${bals[n]<0?' neg':''}">${comma(bals[n])}</td>
         <td class="c no-print"><button class="btn btn-sm btn-danger" onclick="delFinRow(${i})">✕</button></td>
-      </tr>`).join('');
+      </tr>`; }).join('');
   }
   renderFinFoot();
   finxInit();
@@ -2822,7 +2851,7 @@ function importFinanceExcel(input){
 
       // ① 카카오뱅크 거래내역 형식 감지 (거래일시/구분/거래금액/내용)
       let hi = rows.findIndex(r => r.some(c=>String(c).includes('거래일시')) && r.some(c=>String(c).includes('거래금액')));
-      let byYM = {}, n = 0, firstCarry = null, bank = [];
+      let byYM = {}, n = 0, firstCarry = null, bank = [], when = [], newestFirst = false;
       if(hi >= 0){
         const H = rows[hi].map(c=>String(c));
         const ci = {
@@ -2845,12 +2874,14 @@ function importFinanceExcel(input){
           const desc = String(r[ci.desc]||'').trim() + (memo?` (${memo})`:'');
           const ym = date.slice(0,7);
           (byYM[ym] = byYM[ym] || []).push({date, type, desc, amt:Math.abs(signed)});
+          when.push(String(r[ci.date]));
           // 잔액 열이 있으면 이월금 계산용으로 모아둔다 (아래에서 시간순 첫 거래를 고른다).
           // 부호는 위에서 판정한 type을 따른다 — 출금액을 양수로 주는 형식이 있어서
           // 원본 금액(signed)을 그대로 쓰면 이월금이 거래액의 2배만큼 어긋난다.
           if(ci.bal>=0) bank.push({date, bal: toNum(r[ci.bal]), delta: (type==='지출'?-1:1)*Math.abs(signed)});
           n++;
         }
+        newestFirst = when.length > 1 && when[0] > when[when.length-1];
         /* '거래 후 잔액 − 거래금액' = 그 거래 직전의 잔액 = 조회 시작 시점 이월금.
            은행 거래내역은 최신순으로 내려받아지는 경우가 많으므로 '파일의 첫 행'이
            아니라 '시간순으로 가장 이른 행'을 기준으로 삼아야 값이 맞는다.
@@ -2883,8 +2914,9 @@ function importFinanceExcel(input){
       }
       if(!n) throw new Error('가져올 데이터 행이 없습니다');
       const months = Object.keys(byYM).sort();
+      if(newestFirst) months.forEach(ym=>byYM[ym].reverse());   // 같은 날 여러 건도 먼저 한 거래가 위로 오게
       const adv = advReconcile(byYM);   // 선지출 지급 줄이 사라지거나 두 번 빠지지 않게 맞춘다
-      months.forEach(ym => { getFin(ym).rows = byYM[ym].sort((a,b)=>a.date<b.date?-1:1); });
+      months.forEach(ym => { const L = byYM[ym]; getFin(ym).rows = finOrder(L).map(i=>L[i]); });
       if(firstCarry!==null) getFin(months[0]).carry = firstCarry;
       finYM = months[months.length-1];
       persist(); renderFinance(); renderDues();
@@ -2962,7 +2994,7 @@ function exportFinanceExcel(){
   const loose = { dues:0, gift:0, duesN:0, giftN:0 };
   let nRows = 0, lastBal = carryOf(from);
   months.forEach(ym=>{
-    const rows = ((U().finance[ym]||{}).rows) || [];
+    const rows = finSorted(ym);
     const carry = carryOf(ym);
     let bal = carry;
     const part = { dues:0, gift:0, etc:0, inc:0, out:0 };
@@ -3200,9 +3232,9 @@ function renderDues(){
   if(!NS.all.length){ el.innerHTML='<tr><td class="empty">'+(duesOwnNames() ? '회원 이름이 없습니다. 위에서 이름을 추가하면 이름별로 집계됩니다.' : '단원 명단이 없습니다. 단원 관리에서 등록하면 이름별로 집계됩니다.')+'</td></tr>'; renderDuesCats(makeIncomeClassifier([])); return; }
   const classify = makeIncomeClassifier(NS.all);
   const byName = {}, giftBy = {}, ambiguous = [], unmatched = [], giftNoName = [];
-  Object.keys(U().finance).forEach(ym=>{
+  Object.keys(U().finance).sort().forEach(ym=>{
     if(!ym.startsWith(String(duesY))) return;
-    ((U().finance[ym]||{}).rows||[]).forEach(r=>{
+    finSorted(ym).forEach(r=>{
       if(r.type!=='수입' || !(r.amt>0)) return;
       const c = classify(r);
       if(c.kind === 'dues'){
