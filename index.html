@@ -143,6 +143,37 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .fin-bal.neg{color:var(--bad);font-weight:600}
 @keyframes finMoved{from{background:#FFE9A8}to{background:transparent}}
 #fin-body tr.fin-moved td{animation:finMoved 2.2s ease-out}
+/* 휴대폰: 회비 내역 한 건을 두 줄로 (날짜·구분·금액·삭제 / 내용·잔액). 표 그대로 두면 내용 칸이 한 글자만 남는다. */
+@media screen and (max-width:720px){
+  .fin-tbl,.fin-tbl tbody,.fin-tbl tfoot{display:block}
+  .fin-tbl thead{display:none}
+  .fin-tbl{border:1px solid var(--line)}
+  .fin-tbl td{border:none}
+  .fin-tbl tr{border-bottom:1px solid var(--line)}
+  .fin-tbl tfoot tr:last-child{border-bottom:none}
+  #fin-body tr[data-i]{display:grid;grid-template-columns:114px 62px minmax(0,1fr) 58px 38px;grid-template-areas:"d t a a x" "n n n b b";padding:4px 0}
+  #fin-body tr[data-i] td{padding:3px 4px;align-content:center}
+  #fin-body tr[data-i] td:nth-child(1){grid-area:d;padding-left:8px}
+  #fin-body tr[data-i] td:nth-child(2){grid-area:t}
+  #fin-body tr[data-i] td:nth-child(2) select{padding:4px 2px}
+  #fin-body tr[data-i] td:nth-child(3){grid-area:n;padding-left:8px}
+  #fin-body tr[data-i] td:nth-child(3) input{background:#FCFAF5;border-radius:5px;padding:5px 6px}
+  #fin-body tr[data-i] td:nth-child(4){grid-area:a}
+  #fin-body tr[data-i] td:nth-child(5){grid-area:b;background:none;padding-right:9px;font-size:13px;white-space:nowrap}
+  #fin-body tr[data-i] td:nth-child(5)::before{content:"잔액 ";font-size:11px;font-weight:400;color:var(--muted)}
+  #fin-body tr[data-i] td:nth-child(6){grid-area:x}
+  #fin-body tr:not([data-i]),#fin-body td.empty{display:block}
+  #fin-foot tr{display:flex;background:#FBF4E4}
+  #fin-foot td{flex:none;min-width:96px;white-space:nowrap;background:none}
+  #fin-foot td:first-child{flex:1;min-width:0;white-space:normal}
+  #fin-foot td:empty{display:none}
+}
+@media screen and (max-width:350px){
+  #fin-body tr[data-i]{grid-template-columns:90px 52px minmax(0,1fr) 60px 34px}
+  #fin-body tr[data-i] td{padding:3px 2px}
+  #fin-body input[type=date]::-webkit-calendar-picker-indicator{display:none}   /* 휴대폰은 날짜를 누르면 달력이 열린다 */
+}
+@media print{#fin-body input::placeholder{color:transparent}}
 .total-row td{background:#FBF4E4;font-weight:700}
 .month-nav{display:flex;align-items:center;gap:10px}
 .month-nav b{font-family:'Noto Serif KR',serif;font-size:18px;color:var(--wine);min-width:120px;text-align:center}
@@ -494,7 +525,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       </div>
     </div>
     <div class="tbl-scroll" style="margin-top:12px">
-    <table>
+    <table class="fin-tbl">
       <thead><tr><th style="width:100px">날짜</th><th style="width:70px" class="c">구분</th><th>내용</th><th style="width:110px" class="r">금액</th><th style="width:110px" class="r">잔액</th><th style="width:50px" class="c no-print">삭제</th></tr></thead>
       <tbody id="fin-body"></tbody>
       <tfoot id="fin-foot"></tfoot>
@@ -2792,7 +2823,7 @@ function renderFinance(){
         <td><input type="date" value="${esc(r.date)}" onchange="updFin(${i},'date',this.value)"></td>
         <td class="c"><select onchange="updFin(${i},'type',this.value)" style="border:none;background:transparent">
           <option ${r.type==='수입'?'selected':''}>수입</option><option ${r.type==='지출'?'selected':''}>지출</option></select></td>
-        <td><input value="${esc(r.desc)}" onchange="updFin(${i},'desc',this.value)">${!r.advAuto && advOfRow(r).length ? `<div style="font-size:11.5px;color:var(--muted)">🧾 선지출 지급: ${esc(advOfRow(r).map(a=>a.who+' · '+a.desc).join(', '))}</div>` : ''}</td>
+        <td><input value="${esc(r.desc)}" placeholder="내용" onchange="updFin(${i},'desc',this.value)">${!r.advAuto && advOfRow(r).length ? `<div style="font-size:11.5px;color:var(--muted)">🧾 선지출 지급: ${esc(advOfRow(r).map(a=>a.who+' · '+a.desc).join(', '))}</div>` : ''}</td>
         <td class="r"><input type="number" value="${r.amt}" style="text-align:right" onchange="updFin(${i},'amt',this.value)"></td>
         <td class="r fin-bal${bals[n]<0?' neg':''}">${comma(bals[n])}</td>
         <td class="c no-print"><button class="btn btn-sm btn-danger" onclick="delFinRow(${i})">✕</button></td>
