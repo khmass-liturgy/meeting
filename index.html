@@ -119,7 +119,11 @@ header.no-subnav{padding-bottom:16px}
 .sun{color:#c0392b}.sat{color:#2b6cb0}
 .cal-cell.today .cal-d.sun,.cal-cell.today .cal-d.sat{color:#fff}
 .cal-chip{display:block;border-left:3px solid var(--c);background:#f3ede0;font-size:11px;padding:1px 4px;margin-top:2px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#333;cursor:pointer}
-.cal-chip.reg{border-left-style:dashed;background:#fff;color:var(--muted);cursor:default}
+.cal-chip.reg{border-left-style:dashed;background:#fff;color:var(--muted)}
+.cal-chip.off{text-decoration:line-through;opacity:.75}
+.reg-mode{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px;font-weight:600}
+.reg-mode label{cursor:pointer}
+#reg-rules .fname{min-width:110px}
 .cal-more{font-size:11px;color:var(--muted);margin-top:2px}
 @media(max-width:600px){.cal-cell{min-height:70px;padding:2px}.cal-chip{font-size:10px;padding:1px 2px}.cal-d{padding:0 3px}}
 .btn{font-family:inherit;font-size:13.5px;font-weight:500;padding:8px 14px;border-radius:8px;border:1px solid var(--line);
@@ -384,7 +388,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 <header>
   <div class="head-top">
     <h1>✠ 교하성당 단체관리</h1>
-    <span class="sub">전례단 매월 넷째 화요일 저녁미사 후 · 사목평의회 매월 첫째 화요일 · 남성총구역 매월 첫째 일요일</span>
+    <span class="sub" id="head-rule">전례단 매월 넷째 화요일 저녁미사 후 · 사목평의회 매월 첫째 화요일 · 남성총구역 매월 첫째 일요일</span>
     <span class="next-meet" id="next-meet"></span>
   </div>
   <nav id="cat-nav" class="cat-nav" style="display:none">
@@ -805,7 +809,7 @@ let S = {
   events: {},        // 일정 달력: { id: {date,start,end,group,title,place,memo,gid,dirty,...} } — 아래 '일정 달력' 참고
   evDel: {},         // 구글에서도 지워야 할 일정 id
   gcal: {},          // 구글 캘린더 동기화 설정 { clientId, calId }
-  units: {},         // units.liturgy.serveStats: 전례단 봉사통계, .reading: 이달의 독서. 나머지는 같은 형식의 다른 단체(9-2구역·천사회 등): { 키: {meetings, suggestions, finance, members, leftMembers, attendance, roster, eventDates…} }
+  units: {},         // units.liturgy.serveStats: 전례단 봉사통계, .reading: 이달의 독서, .regular: 정기 일정. 나머지는 같은 형식의 다른 단체(9-2구역·천사회 등): { 키: {meetings, suggestions, finance, members, leftMembers, attendance, roster, eventDates…} }
   advances: [],      // 선지출(단원이 먼저 낸 돈): [{ id, date, who, desc, amt, paid:'' 또는 지급일 }]
   schedLearn: {},    // 전례표 이름 읽기에서 배운 것: { fix:{'잘못읽은이름>바른이름':횟수}, names:[명부에 없어 직접 쓴 이름] }
   scheds: {}         // 전례표: 시간표 작성기에서 가져온 사본 { "YYYY-MM": {days:{날짜:[슬롯]}, src, toolSavedAt, importedAt} }
@@ -827,11 +831,6 @@ function restore(){
 
 /* ── 유틸 ── */
 function ymNow(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
-function fourthTuesday(y,m){ // m: 1~12
-  const first = new Date(y, m-1, 1);
-  const offset = (2 - first.getDay() + 7) % 7; // 화요일=2
-  return new Date(y, m-1, 1 + offset + 21);
-}
 function fmtDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function comma(n){ return (n||0).toLocaleString('ko-KR'); }
 function esc(s){ return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -1005,13 +1004,13 @@ let curCat = 'liturgy', curLitTab = 'meeting';
    tabs: 그 단체에 보일 작은 탭. 화면 코드는 U() 로 '지금 보고 있는 단체'의 자료를 쓴다. (전례표·시간표 명단은 전례단만)
    panel: 회의내용 탭을 자기 화면(#tab-키, 회의록은 S.groups[키])으로 쓰는 단체. 나머지 탭만 같이 쓴다. */
 const UNITS = {
-  liturgy: { label:'전례단',  meetTitle:'정기회의', memberWord:'단원',   place:'마테오방', dayFn: fourthTuesday, dayText:'넷째 화요일',
+  liturgy: { label:'전례단',  meetTitle:'정기회의', memberWord:'단원',   place:'마테오방',
              tabs:['meeting','reading','suggest','finance','member','attend','stats'], events:true },
-  men:     { label:'남성총구역', meetTitle:'정기회의', memberWord:'단원', place:'',       dayFn: firstSunday,   dayText:'첫째 일요일',
+  men:     { label:'남성총구역', meetTitle:'정기회의', memberWord:'단원', place:'',
              tabs:['meeting','finance','member','attend'], events:false, panel:'men' },
-  gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', place:'',        dayFn: null,          dayText:'',
+  gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', place:'',
              tabs:['meeting','suggest','member','attend'], events:false },
-  angel:   { label:'천사회',  meetTitle:'회의',     memberWord:'회원', leftWord:'탈퇴', place:'',   dayFn: null,       dayText:'',
+  angel:   { label:'천사회',  meetTitle:'회의',     memberWord:'회원', leftWord:'탈퇴', place:'',
              tabs:['meeting','suggest','finance'], events:false }
 };
 const leftWord = () => UNIT().leftWord || '탈단';
@@ -1034,7 +1033,6 @@ function unitData(key){
   if(!finSeen.has(u.finance)){ Object.values(u.finance).forEach(f=>{ if(f) f.rows = f.rows || []; }); finSeen.add(u.finance); }
   return u;
 }
-function unitDate(ym){ const f = MUNIT().dayFn; if(!f) return ''; const [y,m] = ym.split('-').map(Number); return fmtDate(f(y,m)); }
 // 단체에 맞춰 메뉴·제목·안내 문구를 바꾼다
 function applyUnitUI(){
   const u = UNIT(), lit = curUnit === 'liturgy';
@@ -1046,7 +1044,8 @@ function applyUnitUI(){
   set('mb-add-title', '👤 ' + u.memberWord + ' 등록');
   set('mb-title', '📇 ' + (lit ? '전례단원' : u.label + ' ' + u.memberWord) + ' 명부');
   set('lm-title', '🚪 ' + (u.memberWord === '단원' ? '탈단 단원' : '빠진 ' + u.memberWord));
-  set('att-day-hint', u.dayText ? '각 달의 ' + u.dayText + '이 회의일입니다.' : '달마다 ' + u.label + ' ' + u.meetTitle + ' 출석을 표시합니다.');
+  const dayText = regRuleText(regRule(curUnit, ymNow()));
+  set('att-day-hint', dayText ? '각 달의 ' + dayText + '이 회의일입니다.' : '달마다 ' + u.label + ' ' + u.meetTitle + ' 출석을 표시합니다.');
   set('att-title', '🗓 ' + u.label + ' 출석부');
   set('att-stats-what', u.events ? '월례 회의와 부활·성탄 행사를 모두 포함합니다.' : '');
   set('att-add-title', lit ? '🔄 명단 가져오기 / 단원 추가' : '👤 ' + u.memberWord + ' 추가');
@@ -1092,20 +1091,19 @@ function showCat(cat){
   if(lit){ if(!UNIT().tabs.includes(curLitTab)) curLitTab = 'meeting'; showTab(curLitTab); return; }
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
   document.getElementById('tab-'+cat).classList.add('on');
+  if(cat === 'calendar') renderCalendar();   // 회의록에서 고친 날짜가 바로 보이게
 }
 
 /* ════════════════════════ 회의내용 ════════════════════════ */
 function loadMeetingForm(){
   const ym = document.getElementById('meet-ym').value;
   if(!ym) return;
-  const [y,m] = ym.split('-').map(Number);
-  const u = MUNIT(), auto = unitDate(ym);
-  const rec = MU().meetings[ym];
-  document.getElementById('meet-date').value  = rec?.date || auto;
-  document.getElementById('meet-place').value = rec?.place || u.place;
+  const rec = MU().meetings[ym], fm = regForm(meetUnit, ym);
+  document.getElementById('meet-date').value  = fm.date;
+  document.getElementById('meet-place').value = fm.place;
   document.getElementById('meet-count').value = rec?.count ?? '';
   rteSet('meet-content', rec);
-  document.getElementById('meet-badge').textContent = auto ? m+'월 '+u.dayText+': '+auto : u.label+' '+u.meetTitle+' — 날짜를 직접 입력하세요';
+  document.getElementById('meet-badge').textContent = regBadge(meetUnit, ym);
   renderMeetPhotos();
 }
 function buildMeetRec(ym){
@@ -2283,8 +2281,7 @@ function photoList(scope, ym){
 }
 // 회의록 글 없이 사진(전례표 등)만 먼저 붙일 때 쓰는 빈 회의록
 function blankMeetRec(ym){
-  const [y,m] = ym.split('-').map(Number);
-  return { date: unitDate(ym), place: MUNIT().place, count:'', content:'', savedAt: new Date().toISOString() };
+  return { ...regForm(meetUnit, ym), count:'', content:'', savedAt: new Date().toISOString() };
 }
 function photoListSet(scope, ym, list){
   if(scope==='liturgy'){
@@ -3892,13 +3889,11 @@ function renderAttend(){
   const EVENTS = UNIT().events ? [{key:'easter', label:'부활'}, {key:'christmas', label:'성탄'}] : [];   // 부활·성탄 칸은 전례단만
   let head = '<tr><th class="att-name">이름</th>';
   for(let m=1;m<=12;m++){
-    const f = UNIT().dayFn, t4 = f ? f(attY,m) : null;
-    // 정해진 모임 날이 없는 단체는 그 달 회의록에 적은 날짜를 보여 준다
+    // 회의록에 적은 날짜를 먼저 보여 준다. 전례단은 달력에서 그 달만 바꾼 때가 아니면 규칙대로 나온 날짜를 보여 준다
     const aym = attY+'-'+String(m).padStart(2,'0');
-    const mr = UNIT().panel ? grp(UNIT().panel).meetings[aym] : (t4 ? null : U().meetings[aym]);
-    const rd = (mr && mr.date) || '';
-    const dd = rd ? (rd.slice(0,7)===aym ? '' : Number(rd.slice(5,7))+'/')+Number(rd.slice(8,10))+'일' : t4 ? t4.getDate()+'일' : '';
-    head += `<th class="c" title="${rd || (t4 ? fmtDate(t4) : '')}">${m}월<br><span style="font-weight:400;font-size:11px">${dd}</span></th>`;
+    let o = regShown(curUnit, aym); if(curUnit==='liturgy' && !o.changed) o = regInfo(curUnit, aym);
+    const rd = o.date, dd = o.off ? '쉼' : rd ? (rd.slice(0,7)===aym ? '' : Number(rd.slice(5,7))+'/')+Number(rd.slice(8,10))+'일' : '';
+    head += `<th class="c" title="${esc(rd)}">${m}월<br><span style="font-weight:400;font-size:11px">${dd}</span></th>`;
   }
   EVENTS.forEach(ev=>{
     const dv = ED[ev.key] || '';
@@ -3968,40 +3963,120 @@ const GRP_EXT = ['hwp','hwpx','xls','xlsx','xlsm','csv','pdf','doc','docx','ppt'
 // 파일 본문(base64)은 S(data 노드)와 분리해 이 경로에 둔다. 목록·메타데이터만 S.groups 에 있다.
 const GRP_FILE_PATH = 'jeonrye/meetingFiles';
 
-function firstTuesday(y,m){ // m: 1~12
-  const first = new Date(y, m-1, 1);
-  return new Date(y, m-1, 1 + (2 - first.getDay() + 7) % 7);   // 화요일=2
-}
-function firstSunday(y,m){
-  const first = new Date(y, m-1, 1);
-  return new Date(y, m-1, 1 + (7 - first.getDay()) % 7);       // 일요일=0
-}
 const GROUPS = {
-  pastoral: { label:'사목평의회', icon:'🏛', rule:'매월 첫째 화요일', short:'첫째 화요일', fn:firstTuesday },
-  men:      { label:'남성총구역', icon:'👥', rule:'매월 첫째 일요일', short:'첫째 일요일', fn:firstSunday }
+  pastoral: { label:'사목평의회', icon:'🏛' },
+  men:      { label:'남성총구역', icon:'👥' }
 };
 const GROUP_KEYS = Object.keys(GROUPS);
 
-function nextOccurrence(fn){
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let d = fn(now.getFullYear(), now.getMonth()+1);
-  if(d < today){
-    const nm = now.getMonth()+2;
-    d = nm>12 ? fn(now.getFullYear()+1,1) : fn(now.getFullYear(), nm);
-  }
-  return d;
+/* ════════════════════════ 정기 일정 (단체별 정기회의 날) ════════════════════════
+   S.units.liturgy.regular = {
+     rule:  { 단체: { '적용 시작 YYYY-MM': {n,dow,start,end,when,place} } },   — '앞으로 계속 바꾸기'. 그 달부터 다음 규칙 전까지 쓴다
+     month: { 단체: { 'YYYY-MM': {date,start,end,when,place,memo,off} } }      — '이 달만 바꾸기'. off 는 쉬는 달
+   }  (예전 화면이 저장해도 지워지지 않는 units.liturgy 아래에 둔다)
+   n: 1~4 = 첫째~넷째, 5 = 마지막, 0 = 정해진 날 없음 / dow: 0(일)~6(토) / when: 시각 대신 쓰는 말(저녁미사 후)
+   달력·회의록 기본 날짜·출석부 머리글·'다음 회의'·봉사상이 모두 regInfo/regShown 을 쓴다. */
+const REG_BASE = {
+  liturgy:{n:4, dow:2, when:'저녁미사 후'}, pastoral:{n:1, dow:2}, men:{n:1, dow:0}, gu92:{n:0, dow:0}, angel:{n:0, dow:0}
+};
+const REG_KEYS = Object.keys(REG_BASE);
+const REG_N = ['정해진 날 없음','첫째','둘째','셋째','넷째','마지막'], REG_DOW = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+const regObj = v => v && typeof v==='object' && !Array.isArray(v) ? v : {};
+function regPeek(){ return regObj(regObj((S.units||{}).liturgy).regular); }
+function regStore(k){
+  if(!S.units || typeof S.units!=='object' || Array.isArray(S.units)) S.units = {};
+  const u = S.units.liturgy = regObj(S.units.liturgy), r = u.regular = regObj(u.regular);
+  r.rule = regObj(r.rule); r.month = regObj(r.month);
+  r.rule[k] = regObj(r.rule[k]); r.month[k] = regObj(r.month[k]);
+  return { rule:r.rule[k], month:r.month[k] };
 }
-function fmtNext(d){
-  const wd = ['일','월','화','수','목','금','토'][d.getDay()];
-  return (d.getMonth()+1)+'월 '+d.getDate()+'일('+wd+')';
+const regRules = k => regObj(regObj(regPeek().rule)[k]);
+const regMonths = k => regObj(regObj(regPeek().month)[k]);
+function regRule(k, ym){   // 그 달에 쓰는 규칙 (from: 언제부터 바꾼 규칙인지, 처음 규칙이면 '')
+  const R = regRules(k), from = Object.keys(R).filter(x=>x<=ym && R[x]).sort().pop() || '';
+  const base = Object.assign({ place:(UNITS[k]||{}).place || '' }, REG_BASE[k]), r = from ? R[from] : base;
+  return { from, n:Number(r.n)||0, dow:Number(r.dow)||0, start:r.start||'', end:r.end||'', when:r.when||'', place:r.place||'' };
+}
+function regNth(ym, r){   // 규칙에 맞는 그 달의 날짜
+  if(!r.n) return '';
+  const [y,m] = ym.split('-').map(Number);
+  if(r.n===5){ const last = new Date(y, m, 0); return fmtDate(new Date(y, m-1, last.getDate() - (last.getDay()-r.dow+7)%7)); }
+  return fmtDate(new Date(y, m-1, 1 + (r.dow - new Date(y, m-1, 1).getDay() + 7)%7 + (r.n-1)*7));
+}
+const regRuleText = r => r.n ? REG_N[r.n]+' '+REG_DOW[r.dow] : '';                       // 넷째 화요일
+const regTimeText = r => r.start ? r.start + (r.end ? '~'+r.end : '') : r.when || '';     // 19:30~21:00 또는 저녁미사 후
+const regLabel = k => (GROUPS[k] || UNITS[k]).label;
+const regTitle = k => regLabel(k)+' '+((UNITS[k]||{}).meetTitle || '정기회의');
+function regInfo(k, ym){   // 규칙과 '이 달만' 바꾼 것을 합친 그 달의 정기 일정 (회의록은 보지 않는다)
+  const rule = regRule(k, ym), ruleDate = regNth(ym, rule), mo = regMonths(k)[ym];
+  const o = { k, ym, title:regTitle(k), rule, ruleDate, changed:!!mo, date:ruleDate, start:rule.start, end:rule.end, when:rule.when, place:rule.place, memo:'', off:false };
+  if(mo){ o.off = !!mo.off; if(!o.off) ['start','end','when','place','memo'].forEach(f=>{ o[f] = mo[f]||''; }); else o.memo = mo.memo||''; if(mo.date) o.date = mo.date; }
+  return o;
+}
+function regRecs(k){ return k==='liturgy' ? (S.meetings||{}) : GROUPS[k] ? grp(k).meetings : regObj(regObj((S.units||{})[k]).meetings); }
+function regShown(k, ym){   // 달력에 보일 일정: 회의록에 날짜를 적어 두었으면 그 날짜를 따른다
+  const o = regInfo(k, ym), rec = regRecs(k)[ym], d = String((rec && rec.date) || '');
+  o.hasRec = !!rec;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(d)) o.date = d;
+  o.moved = o.changed || !!(o.ruleDate && o.date!==o.ruleDate);   // 이 달만 규칙과 다른지
+  return o;
+}
+// 회의록 작성칸에 들어갈 날짜·장소 (저장된 회의록 > 이 달만 바꾼 것 > 규칙, 쉬는 달이면 날짜는 비움)
+function regForm(k, ym){
+  const o = regInfo(k, ym), rec = regRecs(k)[ym] || {};
+  return { date: rec.date || (o.off ? '' : o.date), place: rec.place || o.place };
+}
+const ymTx = ym => ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월';
+function regNext(k){   // 오늘 이후 가장 가까운 정기 일정
+  const today = fmtDate(new Date());
+  return [-1,0,1,2,3,4,5,6].map(i=>regShown(k, ymAdd(ymNow(), i))).filter(o=>o.date>=today && !o.off).sort((a,b)=>a.date<b.date?-1:1)[0] || null;
 }
 function updateNextMeet(){
-  const items = [['전례단', fourthTuesday]].concat(GROUP_KEYS.map(k=>[GROUPS[k].label, GROUPS[k].fn]))
-    .map(x=>[x[0], nextOccurrence(x[1])])
-    .sort((a,b)=>a[1]-b[1]);
-  document.getElementById('next-meet').textContent =
-    '다음 회의 · ' + items.map(x=>x[0]+' '+fmtNext(x[1])).join(' · ');
+  const list = REG_KEYS.map(k=>({ k, o:regNext(k) })).filter(x=>x.o);
+  document.getElementById('next-meet').textContent = list.length
+    ? '다음 회의 · ' + list.slice().sort((a,b)=>a.o.date<b.o.date?-1:1).map(x=>regLabel(x.k)+' '+calLabel(x.o.date)).join(' · ') : '';
+  document.getElementById('head-rule').textContent = REG_KEYS.map(k=>{
+    const n = list.find(x=>x.k===k), r = n ? n.o.rule : regRule(k, ymNow());
+    return r.n ? regLabel(k)+' 매월 '+regRuleText(r)+(r.start || r.when ? ' '+(r.start || r.when) : '') : '';
+  }).filter(Boolean).join(' · ');
+}
+/* 회의록 작성칸 위 배지: '1월 넷째 화요일: 2027-01-26' */
+function regBadge(k, ym){
+  const o = regInfo(k, ym), m = Number(ym.slice(5))+'월';
+  return o.off ? m+' 쉬는 달' : !o.date ? regTitle(k)+' — 날짜를 직접 입력하세요' : m+' '+(o.changed && o.date!==o.ruleDate ? '바뀐 회의일' : regRuleText(o.rule))+': '+o.date;
+}
+function regGroupHint(k, ym){
+  const t = regRuleText(regRule(k, ym)), el = document.getElementById(k+'-rule-hint'); if(!el) return;
+  el.innerHTML = t ? `${esc(regLabel(k))} 정기회의는 <b>매월 ${t}</b>입니다. 월을 고르면 그 달의 회의 날짜가 자동으로 들어갑니다. 날이 바뀌면 [📅 일정]에서 고칠 수 있습니다.`
+    : `정해진 회의 날이 없습니다. 날짜를 직접 입력하세요.`;
+}
+/* 정기 일정을 바꾸는 일(fn)을 하고 저장한다. 그 일정에서 저절로 들어갔던 앞으로의 회의록 날짜·장소와,
+   열려 있는 회의록 작성칸의 날짜도 같이 맞춘다. 쓰고 있던 글은 건드리지 않는다. */
+function regApply(k, ym, fn){
+  const today = fmtDate(new Date()), recs = regRecs(k), val = id => (document.getElementById(id)||{}).value || '';
+  const forms = [{ k:meetUnit, id:'meet' }].concat(GROUP_KEYS.map(g=>({ k:g, id:g }))).filter(f=>f.k===k && val(f.id+'-ym'));
+  const fb = forms.map(f=>regForm(k, val(f.id+'-ym')));
+  const old = {}; Object.keys(recs).forEach(m=>{ if(recs[m] && /^\d{4}-\d{2}$/.test(m)) old[m] = regInfo(k, m); });
+  fn();
+  let moved = 0;
+  Object.keys(old).forEach(m=>{
+    const r = recs[m], a = old[m], b = regInfo(k, m);
+    if(!r.date || r.date!==a.date || (r.date<today && m!==ym)) return;   // 회의록에서 따로 고친 날짜와 지난 회의는 그대로 둔다
+    if(b.date && b.date!==r.date){ r.date = b.date; moved++; }
+    if((r.place||'')===a.place && !b.off) r.place = b.place;
+  });
+  persist();
+  forms.forEach((f,i)=>{
+    const m = val(f.id+'-ym'), n = regForm(k, m), d = document.getElementById(f.id+'-date'), p = document.getElementById(f.id+'-place');
+    if(d.value===fb[i].date) d.value = n.date;
+    if(p.value===fb[i].place) p.value = n.place;
+    document.getElementById(f.id+'-badge').textContent = regBadge(k, m);
+    if(f.id!=='meet') regGroupHint(k, m);
+  });
+  if(GROUPS[k]) renderGroup(k); else if(meetUnit===k) renderMeetings();
+  applyUnitUI(); renderAttend(); if(curLitTab==='stats') renderServe();
+  renderCalendar();
+  return moved;
 }
 
 /* Firebase 는 빈 배열/객체를 저장하지 않으므로 항상 기본형을 보정한다. */
@@ -4046,7 +4121,7 @@ function groupTabHtml(k){
       <button class="btn btn-p" data-act="save">회의록 저장</button>
       <span class="status" id="${k}-status"></span>
     </div>
-    <p class="hint">${G.label} 정기회의는 <b>${G.rule}</b>입니다. 월을 고르면 그 달의 ${G.short}이 날짜에 자동으로 들어갑니다.</p>
+    <p class="hint" id="${k}-rule-hint"></p>
     <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
       <div class="row">
         <b style="font-size:14px;color:var(--wine)">📷 사진 첨부</b>
@@ -4077,15 +4152,14 @@ function groupTabHtml(k){
 function loadGroupForm(k){
   const ym = document.getElementById(k+'-ym').value;
   if(!ym) return;
-  const G = GROUPS[k];
   const [y,m] = ym.split('-').map(Number);
-  const t1 = G.fn(y,m);
-  const rec = grp(k).meetings[ym];
-  document.getElementById(k+'-date').value    = rec?.date || fmtDate(t1);
-  document.getElementById(k+'-place').value   = rec?.place || '';
+  const rec = grp(k).meetings[ym], fm = regForm(k, ym);
+  document.getElementById(k+'-date').value    = fm.date;
+  document.getElementById(k+'-place').value   = fm.place;
   document.getElementById(k+'-count').value   = rec?.count ?? '';
   rteSet(k+'-content', rec);
-  document.getElementById(k+'-badge').textContent = m+'월 '+G.short+': '+fmtDate(t1);
+  document.getElementById(k+'-badge').textContent = regBadge(k, ym);
+  regGroupHint(k, ym);
   document.getElementById(k+'-files-month').textContent = y+'년 '+m+'월';
   renderGroupFiles(k);
   renderGroupPhotos(k);
@@ -4408,7 +4482,7 @@ function meetScope(scope){
     label:MUNIT().label, st:'meet-file-status', ymId:'meet-ym', editorId:'meet-content',
     get: ym => MU().meetings[ym], set: (ym, r) => { MU().meetings[ym] = r; },
     files: ym => meetFiles(ym),
-    base: ym => ({ date: unitDate(ym), place: MUNIT().place, count:'' }),
+    base: ym => ({ ...regForm(meetUnit, ym), count:'' }),
     redraw: same => { renderMeetings(); renderMeetFiles(); if(same) loadMeetingForm(); }
   };
   const G = GROUPS[scope];
@@ -4416,7 +4490,7 @@ function meetScope(scope){
     label:G.label, st:scope+'-up-status', ymId:scope+'-ym', editorId:scope+'-content',
     get: ym => grp(scope).meetings[ym], set: (ym, r) => { grp(scope).meetings[ym] = r; },
     files: ym => grpFiles(scope, ym),
-    base: ym => { const [y,m] = ym.split('-').map(Number); return { date: fmtDate(G.fn(y,m)), place:'', count:'' }; },
+    base: ym => ({ ...regForm(scope, ym), count:'' }),
     redraw: same => { renderGroup(scope); if(same) loadGroupForm(scope); }
   };
 }
@@ -4566,22 +4640,14 @@ function calSorted(arr){
   return arr.slice().sort((a,b)=> (a.date+(a.start||'')) < (b.date+(b.start||'')) ? -1 : 1);
 }
 
-/* 정기 회의(계산으로 나오는 일정 — 저장하지 않는다). 회의록에 날짜를 따로 저장했으면 그 날짜를 따른다. */
+/* 그 달 달력에 나올 정기 일정 (앞뒤 달 회의를 이 달로 옮긴 것도 넣는다). 날짜를 정하는 법은 위 '정기 일정' 참고 */
 function calRegular(ym){
-  const p = ym.split('-').map(Number);
   const out = [];
-  const lit = S.meetings[ym];
-  out.push({ date: (lit && lit.date) || fmtDate(fourthTuesday(p[0],p[1])), group:'liturgy', title:'전례단 정기회의' });
-  GROUP_KEYS.forEach(k=>{
-    const rec = grp(k).meetings[ym];
-    out.push({ date: (rec && rec.date) || fmtDate(GROUPS[k].fn(p[0],p[1])), group:k, title:GROUPS[k].label+' 정기회의' });
-  });
-  // 정해진 모임 날이 없는 단체(9-2구역·천사회)는 회의록에 날짜를 적은 달만 보여 준다
-  Object.keys(UNITS).filter(k=>k!=='liturgy' && !UNITS[k].panel).forEach(k=>{
-    const rec = ((S.units||{})[k] && S.units[k].meetings || {})[ym];
-    if(rec && rec.date) out.push({ date: rec.date, group: CAL_GROUPS[k] ? k : 'etc', title: UNITS[k].label+' '+UNITS[k].meetTitle });
-  });
-  return out.filter(r=>r.date && r.date.slice(0,7)===ym);
+  REG_KEYS.forEach(k=>[-1,0,1].forEach(i=>{
+    const o = regShown(k, ymAdd(ym, i));
+    if(o.date && o.date.slice(0,7)===ym) out.push(Object.assign(o, { group:k, reg:true, title:o.title+(i ? ' ('+Number(o.ym.slice(5))+'월분)' : '')+(o.off ? ' 쉼' : '') }));
+  }));
+  return out;
 }
 
 /* ── 화면 뼈대 ── */
@@ -4601,10 +4667,33 @@ function buildCalendarTab(){
       <button class="btn" data-act="today">오늘</button>
     </div>
     <div class="cal-grid">${dow}<span id="cal-cells" style="display:contents"></span></div>
-    <div class="hint" style="margin-top:8px">${legend}<span style="color:var(--muted)">점선 = 정기 회의(자동 표시) · 날짜를 누르면 그날 일정을 추가할 수 있습니다</span></div>
+    <div class="hint" style="margin-top:8px">${legend}<span style="color:var(--muted)">점선 = 정기 일정(자동 표시, 누르면 고칠 수 있습니다) · 날짜를 누르면 그날 일정을 추가할 수 있습니다</span></div>
+    <div class="hint no-print" id="reg-done"></div>
   </div>
 
-  <div class="card no-print">
+  <div class="card no-print" id="reg-card" style="display:none">
+    <h2>🔁 <span id="reg-title"></span></h2>
+    <div class="reg-mode"><label><input type="radio" name="reg-mode" value="month"> <span id="reg-m1"></span></label><label><input type="radio" name="reg-mode" value="rule"> 앞으로 계속 바꾸기</label></div>
+    <div class="row" style="margin-bottom:8px" data-reg-only="month"><input type="date" id="reg-date" title="바뀐 날짜"><span class="hint">위 달력에서 날짜를 눌러도 됩니다</span></div>
+    <div class="row" style="margin-bottom:8px" data-reg-only="rule"><input type="month" id="reg-from" title="언제부터"><span>부터 매월</span>
+      <select id="reg-n">${[1,2,3,4,5,0].map(n=>'<option value="'+n+'">'+REG_N[n]+'</option>').join('')}</select><select id="reg-dow">${REG_DOW.map((d,i)=>'<option value="'+i+'">'+d+'</option>').join('')}</select></div>
+    <div class="row" style="margin-bottom:8px">
+      <input type="time" id="reg-start" title="시작 시간 (비워도 됩니다)"><span style="color:var(--muted)">~</span><input type="time" id="reg-end" title="끝나는 시간">
+      <input type="text" id="reg-when" placeholder="시간 안내 (예: 저녁미사 후)" maxlength="30" style="flex:1;min-width:150px">
+      <input type="text" id="reg-place" placeholder="장소 (선택)" maxlength="100" style="flex:1;min-width:120px">
+    </div>
+    <input type="text" id="reg-memo" data-reg-only="month" placeholder="메모 (예: 설 연휴로 한 주 미룸)" maxlength="300" style="width:100%;margin-bottom:8px">
+    <div class="hint" id="reg-prev" style="margin-bottom:8px"></div>
+    <div class="row">
+      <button class="btn btn-p" data-act="regsave">💾 저장</button>
+      <button class="btn" data-act="regoff" id="reg-off">이 달은 쉼</button>
+      <button class="btn" data-act="regback" id="reg-back">원래대로</button>
+      <button class="btn" data-act="regcancel">취소</button>
+      <span class="hint" id="reg-msg"></span>
+    </div>
+  </div>
+
+  <div class="card no-print" id="cal-form-card">
     <h2><span id="cal-form-title">일정 추가</span></h2>
     <div class="row" style="margin-bottom:8px">
       <input type="date" id="cal-date" title="날짜">
@@ -4633,8 +4722,14 @@ function buildCalendarTab(){
   </div>
 
   <div class="card no-print">
+    <h2>🔁 정기 일정 규칙</h2>
+    <div id="reg-rules"></div>
+    <div class="hint" style="margin-top:6px">한 달만 바뀌면 위 달력이나 목록에서 그 회의를 눌러 고치고, 회의 날이 아예 바뀌면 여기서 바꿉니다. 바꾼 날짜는 회의록·출석부·맨 위 '다음 회의'에도 같이 반영됩니다.</div>
+  </div>
+
+  <div class="card no-print">
     <h2>🔗 구글 캘린더 동기화 <span class="pill" id="cal-gstate"></span></h2>
-    <div class="hint" style="margin-bottom:8px">구글에 <b>'${GCAL_NAME}'</b> 이라는 별도 캘린더를 만들어 그 안에서만 양방향으로 맞춥니다. 개인 기본 캘린더는 건드리지 않습니다. 정기 회의(점선)는 동기화 대상이 아니고, 직접 저장한 일정만 올라갑니다.</div>
+    <div class="hint" style="margin-bottom:8px">구글에 <b>'${GCAL_NAME}'</b> 이라는 별도 캘린더를 만들어 그 안에서만 양방향으로 맞춥니다. 개인 기본 캘린더는 건드리지 않습니다. 정기 일정(점선)은 동기화 대상이 아니고, 직접 저장한 일정만 올라갑니다.</div>
     <div class="row" style="margin-bottom:8px">
       <input type="text" id="gcal-client" placeholder="구글 OAuth 클라이언트 ID (…apps.googleusercontent.com)" style="flex:1;min-width:240px" autocomplete="off" spellcheck="false">
       <button class="btn btn-p" data-act="gsync">🔄 구글 연결 · 지금 동기화</button>
@@ -4678,7 +4773,7 @@ function renderCalendar(){
     const evs = calSorted(all.filter(e=>e.date===ds));
     const regs = reg.filter(r=>r.date===ds);
     const chips = [];
-    regs.forEach(r=> chips.push('<div class="cal-chip reg" style="--c:'+CAL_GROUPS[r.group].color+'" title="'+esc(r.title)+'">'+esc(r.title)+'</div>'));
+    regs.forEach(r=> chips.push('<div class="cal-chip reg'+(r.off?' off':'')+'" data-k="'+r.k+'" data-ym="'+r.ym+'" style="--c:'+CAL_GROUPS[r.group].color+'" title="'+esc(r.title)+' (누르면 고치기)">'+(r.start && !r.off ? esc(r.start)+' ' : '')+esc(r.title)+'</div>'));
     evs.forEach(e=> chips.push('<div class="cal-chip" data-id="'+esc(e.id)+'" style="--c:'+(CAL_GROUPS[e.group]||CAL_GROUPS.etc).color+'" title="'+esc(e.title)+'">'+(e.start?esc(e.start)+' ':'')+esc(e.title)+'</div>'));
     const shown = chips.slice(0,3).join('') + (chips.length>3 ? '<div class="cal-more">+'+(chips.length-3)+'건</div>' : '');
     html += '<div class="cal-cell'+(inMonth?'':' out')+(ds===today?' today':'')+(ds===calSel?' sel':'')+'" data-date="'+ds+'">'
@@ -4688,7 +4783,7 @@ function renderCalendar(){
 
   /* 이달 목록 */
   const items = [];
-  reg.forEach(r=> items.push({date:r.date, start:'', group:r.group, title:r.title, reg:true}));
+  reg.forEach(r=> items.push(r.off ? Object.assign(r, { start:'', place:'' }) : r));
   all.filter(e=>e.date.slice(0,7)===calYM).forEach(e=> items.push(e));
   const list = calSorted(items);
   document.getElementById('cal-list').innerHTML = list.length ? list.map(e=>{
@@ -4696,13 +4791,14 @@ function renderCalendar(){
     const time = e.start ? e.start + (e.end ? '~'+e.end : '') : '종일';
     return '<div class="file-row">'
       + '<b style="min-width:92px">'+calLabel(e.date)+'</b>'
-      + '<span class="fmeta" style="min-width:74px">'+(e.reg?'정기':esc(time))+'</span>'
+      + '<span class="fmeta" style="min-width:74px">'+(e.reg ? esc(e.off ? '쉼' : regTimeText(e) || '정기') : esc(time))+'</span>'
       + '<span class="pill" style="background:'+g.color+';color:#fff">'+g.label+'</span>'
       + '<span class="fname">'+esc(e.title)+(e.place?' <span class="fmeta">· '+esc(e.place)+'</span>':'')+(e.memo?'<div class="fmeta">'+esc(e.memo)+'</div>':'')+'</span>'
-      + (e.reg ? '' : '<button class="btn" data-act="edit" data-id="'+esc(e.id)+'">수정</button>'
+      + (e.reg ? (e.moved && !e.off ? '<span class="pill">이 달만 바뀜</span>' : '')+'<button class="btn no-print" data-act="regedit" data-k="'+e.k+'" data-ym="'+e.ym+'">수정</button>' : '<button class="btn" data-act="edit" data-id="'+esc(e.id)+'">수정</button>'
         + (e.gid && !e.dirty ? '<span class="fmeta" title="구글 캘린더와 맞춰짐">☁</span>' : '<span class="fmeta" title="구글에 아직 반영 안 됨">·</span>'))
       + '</div>';
   }).join('') : '<div class="hint">이 달에 등록된 일정이 없습니다.</div>';
+  renderRegRules(); updateNextMeet();
   calUpdateGBadge();
 }
 function calUpdateGBadge(){
@@ -4769,6 +4865,130 @@ function delCalEvent(){
   renderCalendar();
   calMsg('삭제했습니다','ok');
   calAutoSync();
+}
+
+/* ── 정기 일정 고치기 ── */
+let regEdit = null;   // { k, ym, mode:'month'|'rule' }
+const regEl = id => document.getElementById('reg-'+id);
+function regMsg(msg, kind){ grpMsg('reg-msg', msg, kind); }
+function regOpen(k, ym, mode){
+  if(!REG_BASE[k]) return;
+  regEdit = { k, ym, mode:mode||'month' };
+  regEl('from').value = ym < ymNow() ? ymNow() : ym;
+  regFill(); regMsg('');
+  regEl('card').style.display = ''; document.getElementById('cal-form-card').style.display = 'none';
+  regEl('card').scrollIntoView({behavior:'smooth', block:'center'});
+}
+function regClose(){
+  regEdit = null;
+  if(regEl('card')){ regEl('card').style.display = 'none'; document.getElementById('cal-form-card').style.display = ''; }
+}
+function regFill(){   // 지금 저장된 값으로 칸을 채운다
+  const { k, ym, mode } = regEdit, month = mode==='month', o = regShown(k, ym), r = regRule(k, regEl('from').value || ym), v = month ? o : r;
+  regEl('title').textContent = regTitle(k)+' 고치기';
+  regEl('m1').textContent = ymTx(ym)+'만 바꾸기';
+  document.querySelectorAll('input[name=reg-mode]').forEach(x=>{ x.checked = x.value===mode; });
+  regEl('date').value = o.date || '';
+  regEl('n').value = String(r.n); regEl('dow').value = String(r.dow);
+  ['start','end','when','place'].forEach(f=>{ regEl(f).value = v[f]||''; });
+  regEl('memo').value = o.memo||'';
+  regShowMode();
+}
+function regShowMode(){
+  const { k, ym, mode } = regEdit, month = mode==='month', o = regShown(k, ym);
+  document.querySelectorAll('#reg-card [data-reg-only]').forEach(e=>{ e.style.display = e.dataset.regOnly===mode ? '' : 'none'; });
+  regEl('dow').style.display = Number(regEl('n').value) ? '' : 'none';
+  regEl('off').style.display = month && !o.off ? '' : 'none';
+  regEl('back').style.display = month && o.moved ? '' : 'none';
+  regPreview();
+}
+function regPreview(){
+  if(!regEdit) return;
+  const { k, ym, mode } = regEdit, t = [];
+  if(mode==='month'){
+    const o = regShown(k, ym);
+    if(o.off) t.push('지금은 쉬는 달로 되어 있습니다. 저장하면 다시 회의가 있는 달이 됩니다.');
+    t.push(o.ruleDate ? '원래 날짜는 '+calLabel(o.ruleDate)+', '+regRuleText(o.rule)+'입니다.' : '정해진 날이 없는 단체입니다. 날짜를 직접 고르세요.');
+    if(o.hasRec) t.push('저장된 '+Number(ym.slice(5))+'월 회의록의 날짜도 함께 바뀝니다.');
+  }else{
+    const from = regEl('from').value, r = { n:Number(regEl('n').value), dow:Number(regEl('dow').value) };
+    if(from && r.n) t.push('이렇게 됩니다: '+[0,1,2].map(i=>calLabel(regNth(ymAdd(from, i), r))).join(' · '));
+    if(!r.n) t.push('정기 일정이 달력에 나오지 않고, 회의록에 날짜를 적은 달만 나옵니다.');
+    const keep = Object.keys(regMonths(k)).filter(m=>m>from && regMonths(k)[m]).sort();
+    if(from && keep.length) t.push('따로 바꿔 둔 달('+keep.map(m=>Number(m.slice(5))+'월').join(', ')+')은 그대로 둡니다.');
+  }
+  regEl('prev').textContent = t.join(' ');
+}
+function regRead(){   // 시간·장소 칸 읽기 (잘못되면 null)
+  const o = {}; ['start','end','when','place'].forEach(f=>{ o[f] = regEl(f).value.trim(); });
+  if(o.end && !o.start){ regMsg('끝나는 시간만 있으면 안 됩니다. 시작 시간도 입력하세요','bad'); return null; }
+  if(o.start && o.end && o.end<=o.start){ regMsg('끝나는 시간이 시작 시간보다 늦어야 합니다','bad'); return null; }
+  return o;
+}
+function regDone(k, msg, date){
+  regClose();
+  if(date){ calSel = date; calYM = date.slice(0,7); if(!calEditId) calFillForm(null, date); }
+  renderCalendar(); grpMsg('reg-done', msg, 'ok');
+}
+function regSave(){
+  if(!regEdit) return;
+  const { k, ym, mode } = regEdit, f = regRead(); if(!f) return;
+  if(mode==='month'){
+    const date = regEl('date').value;
+    if(!date){ regMsg('날짜를 입력하세요','bad'); return; }
+    if(date.slice(0,7)<ymAdd(ym,-1) || date.slice(0,7)>ymAdd(ym,1)){ regMsg(ymTx(ym)+' 회의는 그 앞뒤 달까지만 옮길 수 있습니다','bad'); return; }
+    regApply(k, ym, ()=>{
+      const mo = regStore(k).month, r = regRule(k, ym), memo = regEl('memo').value.trim(), rec = regRecs(k)[ym];
+      if(rec){ if((rec.place||'')===regInfo(k, ym).place) rec.place = f.place; rec.date = date; }
+      const same = date===regNth(ym, r) && !memo && ['start','end','when','place'].every(x=>f[x]===r[x]);
+      if(same) delete mo[ym]; else mo[ym] = Object.assign({ date, memo }, f);   // 규칙과 똑같으면 따로 남기지 않는다
+    });
+    regDone(k, '✅ '+regTitle(k)+' '+ymTx(ym)+' 날짜를 저장했습니다: '+calLabel(date)+(f.start ? ' '+f.start : ''), date);
+    return;
+  }
+  const from = regEl('from').value, n = Number(regEl('n').value), dow = n ? Number(regEl('dow').value) : 0, cur = regRule(k, from||ym);
+  if(!/^\d{4}-\d{2}$/.test(from)){ regMsg('언제부터 바꿀지 달을 고르세요','bad'); return; }
+  const nu = Object.assign({ n, dow }, f), later = Object.keys(regRules(k)).filter(x=>x>from);
+  if(!later.length && ['n','start','end','when','place'].every(x=>nu[x]===cur[x]) && (!n || dow===cur.dow)){ regMsg('지금 규칙과 같습니다. 바뀐 내용이 없습니다','bad'); return; }
+  regApply(k, '', ()=>{
+    const st = regStore(k);
+    later.forEach(x=>{ delete st.rule[x]; });   // '앞으로 계속'이므로 더 뒤에 시작하던 규칙은 새 규칙으로 바꾼다
+    st.rule[from] = nu;
+    if(st.month[from] && !st.month[from].off) delete st.month[from];
+  });
+  regDone(k, '✅ '+regTitle(k)+': '+ymTx(from)+'부터 '+(n ? '매월 '+regRuleText(nu)+'로' : '정해진 날 없음으로')+' 바꿨습니다', regNth(from, nu));
+}
+function regOff(){   // 이 달은 쉼
+  if(!regEdit) return;
+  const { k, ym } = regEdit;
+  regApply(k, ym, ()=>{ regStore(k).month[ym] = { off:true, date:regShown(k, ym).date, memo:regEl('memo').value.trim() }; });
+  regDone(k, '✅ '+regTitle(k)+': '+ymTx(ym)+'은 쉬는 달로 표시했습니다');
+}
+function regBack(){   // 이 달을 규칙대로 되돌리기
+  if(!regEdit) return;
+  const { k, ym } = regEdit;
+  regApply(k, ym, ()=>{ const rec = regRecs(k)[ym]; delete regStore(k).month[ym]; const d = regInfo(k, ym).date; if(rec && rec.date && d) rec.date = d; });
+  regDone(k, '✅ '+regTitle(k)+': '+ymTx(ym)+'을 원래대로 되돌렸습니다');
+}
+function regUndo(k, from){
+  const r = regRules(k)[from]; if(!r) return;
+  if(!confirm(ymTx(from)+'부터 바꾼 규칙('+(regRuleText(regRule(k, from)) || '정해진 날 없음')+')을 지우고 그 전 규칙으로 되돌릴까요?')) return;
+  regApply(k, '', ()=>{ delete regStore(k).rule[from]; });
+  if(regEdit) regClose();
+  grpMsg('reg-done', '✅ 되돌렸습니다', 'ok');
+}
+function renderRegRules(){
+  const el = regEl('rules'); if(!el) return;
+  const tx = r => (r.n ? '매월 '+regRuleText(r) : '정해진 날 없음')+[regTimeText(r), r.place].filter(Boolean).map(t=>' · '+esc(t)).join('');
+  el.innerHTML = REG_KEYS.map(k=>{
+    // 지금 규칙 = 다음 회의에 쓰이는 규칙. 그보다 뒤에 시작하는 규칙은 아래 줄에 예고로 보여 준다
+    const nx = regNext(k), cur = nx ? nx.rule : regRule(k, ymNow()), g = CAL_GROUPS[k];
+    const hist = Object.keys(regRules(k)).filter(f=>f>=cur.from).sort().map(f=>'<div class="fmeta" style="margin-top:3px">'+ymTx(f)+'부터 '+(f===cur.from ? '바뀐 규칙' : tx(regRule(k, f)))
+      + ' <button class="btn btn-sm" data-act="regundo" data-k="'+k+'" data-from="'+esc(f)+'">전 규칙으로</button></div>').join('');
+    return '<div class="file-row"><span class="pill" style="background:'+g.color+';color:#fff">'+g.label+'</span>'
+      + '<span class="fname">'+tx(cur)+(nx ? ' <span class="fmeta">· 다음 '+calLabel(nx.date)+'</span>' : '')+hist+'</span>'
+      + '<button class="btn" data-act="regrule" data-k="'+k+'">'+(cur.n ? '바꾸기' : '정하기')+'</button></div>';
+  }).join('');
 }
 
 /* ── 구글 캘린더 ── */
@@ -4942,10 +5162,20 @@ function bindCalendarEvents(){
   tab.addEventListener('click', ev=>{
     const chip = ev.target.closest('.cal-chip[data-id]');
     if(chip){ const e = S.events[chip.dataset.id]; if(e){ calSel = e.date; calFillForm(e); renderCalendar(); document.getElementById('cal-form-title').scrollIntoView({behavior:'smooth', block:'center'}); } return; }
+    const rc = ev.target.closest('.cal-chip.reg');
+    if(rc){ regOpen(rc.dataset.k, rc.dataset.ym); return; }
     const btn = ev.target.closest('[data-act]');
     if(btn){
       const act = btn.dataset.act;
-      if(act === 'prev' || act === 'next'){
+      if(act.startsWith('reg')) grpMsg('reg-done', '');
+      if(act === 'regedit') regOpen(btn.dataset.k, btn.dataset.ym);
+      else if(act === 'regrule'){ const n = regNext(btn.dataset.k); regOpen(btn.dataset.k, n ? n.ym : ymNow(), 'rule'); }
+      else if(act === 'regundo') regUndo(btn.dataset.k, btn.dataset.from);
+      else if(act === 'regsave') regSave();
+      else if(act === 'regoff') regOff();
+      else if(act === 'regback') regBack();
+      else if(act === 'regcancel') regClose();
+      else if(act === 'prev' || act === 'next'){
         const p = calYM.split('-').map(Number), d = new Date(p[0], p[1]-1 + (act==='next'?1:-1), 1);
         calYM = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); renderCalendar();
       }else if(act === 'today'){ calYM = ymNow(); calSel = fmtDate(new Date()); calFillForm(null, calSel); renderCalendar(); }
@@ -4960,9 +5190,15 @@ function bindCalendarEvents(){
     if(cell){
       calSel = cell.dataset.date;
       if(calSel.slice(0,7) !== calYM) calYM = calSel.slice(0,7);
-      if(!calEditId) calFillForm(null, calSel); else document.getElementById('cal-date').value = calSel;
+      if(regEdit){ if(regEdit.mode==='month') regEl('date').value = calSel; }   // 정기 일정을 고치는 중이면 누른 날짜를 그 칸에 넣는다
+      else if(!calEditId) calFillForm(null, calSel); else document.getElementById('cal-date').value = calSel;
       renderCalendar();
     }
+  });
+  regEl('card').addEventListener('change', ev=>{
+    if(!regEdit) return;
+    if(ev.target.name === 'reg-mode'){ regEdit.mode = ev.target.value; regFill(); regMsg(''); }
+    else if(['reg-n','reg-dow','reg-from'].includes(ev.target.id)) regShowMode();
   });
   document.getElementById('gcal-client').addEventListener('change', e=>{
     calEnsure(); S.gcal.clientId = e.target.value.trim(); gToken = null; persist(); calUpdateGBadge();
@@ -5177,7 +5413,7 @@ function clearLocalData(){
   cloudLoaded = false;
   savedSeq = editSeq;
   try{ localStorage.removeItem(LS_KEY); }catch(e){}
-  rdYM = null; rdName = ''; rdEdit = ''; document.getElementById('rd-body').innerHTML = ''; document.getElementById('rd-paste').innerHTML = ''; rdSay('');
+  rdYM = null; rdName = ''; rdEdit = ''; document.getElementById('rd-body').innerHTML = ''; document.getElementById('rd-paste').innerHTML = ''; rdSay(''); regClose();
   schedCache = null; schedList = []; schedSelName = '';   // 시간표 작성기 자료도 화면에서 지운다
   S = { meetings:{}, suggestions:[], finance:{}, advances:[], members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{}, scheds:{}, schedLearn:{}, units:{} };
   finYM = ymNow();
@@ -5990,9 +6226,9 @@ function svAwardHtml(M, cal, isAll, Y){
     <p class="hint">${Object.values(SV_AW_BY).map(b=>'<b>'+b.t+'</b> '+b.d).join(' · ')}</p>
     <p class="hint">봉사 점수는 봉사 1회 1점, 새벽(일요일·수요일 06시) 봉사 1회 ${svPt(R.w)}점입니다. 기록이 같으면 봉사 점수, 새벽 봉사, 받은 적이 적은 분, 그해 봉사 횟수 순서로 고릅니다. ${R.gap==='0' ? '같은 분이 이어서 받을 수도 있습니다.' : '이미 받은 분이 또 1위가 되면 '+SV_AW_GAP[R.gap]+' 다음 순위 분에게 드립니다.'}<span class="no-print"> 확정한 달은 기준이나 자료가 바뀌어도 그대로 남습니다. 예정인 달은 그 달이 되면 확정할 수 있습니다.</span></p></div>`;
 }
-function svAwDay(ym){   // 그 달 회의 날짜: 회의록에 적은 날짜가 있으면 그것, 없으면 넷째 화요일
-  const d = String(((S.meetings||{})[ym]||{}).date || ''), t = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : fmtDate(UNITS.liturgy.dayFn(Number(ym.slice(0,4)), Number(ym.slice(5))));
-  return Number(t.slice(5,7))+'월 '+Number(t.slice(8,10))+'일';
+function svAwDay(ym){   // 그 달 회의 날짜 (회의록에 적은 날짜 > 달력에서 바꾼 날짜 > 정기 규칙)
+  const t = regShown('liturgy', ym).date;
+  return t ? Number(t.slice(5,7))+'월 '+Number(t.slice(8,10))+'일' : Number(ym.slice(5))+'월';
 }
 function svAwSet(k, v){ svAwStore().rule[k] = k==='w' ? Number(v) : v; persist(); renderServe(); }
 function svAwBy(ym, k){ const r = svAwStore().rule; r.by = r.by || {}; if(k===SV_AW_PLAN[Number(ym.slice(5))-1]) delete r.by[ym]; else r.by[ym] = k; persist(); renderServe(); }
