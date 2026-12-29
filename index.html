@@ -5653,10 +5653,10 @@ async function cloudLoad(){
     if(snap.exists()){
       const loaded = snap.val();
       loadingFromCloud = true;
+      // Firebase는 빈 배열/객체를 저장하지 않는다 — 서버에 없는 항목은 '비어 있는 것'이므로 이 기기에 남은 옛 내용을 두지 않고 비운다
       ['meetings','suggestions','finance','members','attendance','roster','eventDates','groups','events','evDel','gcal','scheds','schedLearn','units'].forEach(k=>{
-        if(loaded[k]!==undefined) S[k]=loaded[k];
+        S[k] = loaded[k]!==undefined && loaded[k]!==null ? loaded[k] : (['suggestions','members','roster'].includes(k) ? [] : {});
       });
-      // Firebase는 빈 배열/객체를 저장하지 않으므로 기본형 보정
       S.suggestions = S.suggestions||[]; S.members = S.members||[]; S.roster = S.roster||[];
       S.leftMembers = loaded.leftMembers || [];   // 다른 기기에서 다 지웠으면(빈 배열은 저장 안 됨) 비워야 맞다
       S.scheds = loaded.scheds || {};
