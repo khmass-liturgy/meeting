@@ -264,6 +264,13 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .sched-pick{background:#FFFBEA;border:1px solid #F1DE9B;border-radius:10px;padding:10px 12px;margin:4px 0 8px}
 .sched-pick ul{margin:6px 0 8px 1.2em;columns:2;column-gap:24px;font-size:13.5px}
 @media(max-width:640px){ .sched-pick ul{columns:1} }
+.sched-was{color:var(--muted);font-size:11px;text-decoration:line-through}
+.sched.ed{min-width:760px}
+.sg-in{font:inherit;font-size:13px;width:calc(100% - 28px);min-width:58px;padding:3px 4px;margin:1px 0;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink)}
+.sg-in.sg-ch{background:#E3F4E1;border-color:#5E9E57;font-weight:700}
+.sg-bar{position:sticky;bottom:0;z-index:3;background:#FFFBEA;border:1px solid #F1DE9B;border-radius:10px;padding:8px 12px;margin-top:6px;font-size:13px}
+.sg-cal{background:#FFFBEA;border:1px solid #F1DE9B;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:13px}
+.se-was{display:block;color:var(--muted);font-size:11px}
 @media print{ .sched-nm{text-decoration:none} .sched-wrap{overflow:visible} .sched{min-width:0} }
 /* 봉사 통계 */
 .sv-years{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
@@ -499,9 +506,10 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     </div>
     <div id="sched-pick"></div>
     <div id="sched-imgs"></div>
-    <details class="no-print" style="margin-top:8px"><summary style="cursor:pointer;font-size:13.5px;color:var(--wine)">📋 읽은 시간표를 표로 보기</summary><div id="sched-grid"></div></details>
+    <details class="no-print" style="margin-top:8px"><summary style="cursor:pointer;font-size:13.5px;color:var(--wine)">📋 읽은 시간표를 표로 보기 · 봉사자 고치기</summary><div id="sched-grid"></div></details>
     <p class="hint no-print">전례표 이미지를 올리면 그 달 회의록의 사진으로 저장하고, 이미지에서 <b>날짜·시간·해설·독서 이름</b>을 자동으로 읽습니다(단원 명부의 이름과 맞춰 봄).
       읽은 결과를 확인하고 <b>[저장]</b>하면 이미지 속 이름을 눌러 그 사람의 일정을 고르고 캘린더에 넣을 수 있습니다.
+      봉사자가 바뀌면 <b>[읽은 시간표를 표로 보기]</b>에서 고치세요. 올린 이미지는 그대로 두고 표·통계·이달의 독서에만 반영됩니다.
       파일 이름이 <b>2612</b>처럼 연·월이면 그 달(2026년 12월)에 자동으로 들어갑니다. 처음 읽을 때 글자 인식 도구(약 26MB)를 내려받느라 조금 걸립니다.</p>
   </div>
   <div class="card">
@@ -1338,7 +1346,7 @@ function meetDocxBlob(scope, list, title, pageEach){
    달마다 올리는 전례표 이미지를 그 달 회의록 사진으로 저장하고, 이미지에서 글자를 읽어(OCR)
    날짜·시간·해설·독서 이름을 뽑는다. 읽은 결과는 사람이 확인·고친 뒤 S.scheds[YYYY-MM] 에 저장한다:
      { imgId, imgW, imgH, src, importedAt,
-       days:{ "YYYY-MM-DD":[ {id, time, note, haesul, dok1, dok2(null=2독서 없음), extraDoks[]} ] },
+       days:{ "YYYY-MM-DD":[ {id, time, note, haesul, dok1, dok2(null=2독서 없음), extraDoks[], was{역할: 표에서 바꾸기 전 이름}} ] },
        boxes:[ {sid(슬롯 id), role:'haesul'|'dok1'|'dok2', x,y,w,h(이미지 픽셀)} ] }   ← 이미지 위 이름 누르기 자리
    글자 읽기 순서: ① 표의 선을 찾아 표만 반듯하게 펴고(기울거나 비스듬한 사진도), 주(週)·요일 칸과 미사별 블록을 나눈다 (schedTable)
                   ② 블록 안을 글자 줄로 나눠(schedRows) PaddleOCR 한국어 모델로 줄마다 두 번 읽는다 (ocr/ppocr-worker.js)
@@ -1359,7 +1367,7 @@ const SCHED_TIMES = ['10:00','06:00','11:00','18:00','19:30','20:00','09:00'];
 const SCHED_NOTES = ['성모신심','성시간','민족화해','추모','성소','천사','찬미','회합','성탄','부활','위령'];
 const SCHED_DOW = ['일','월','화','수','목','금','토'];
 const SCHED_ROLE = { haesul:'해설', dok1:'1독서', dok2:'2독서' };
-function schedMove(d){ schedYM = ymAdd(schedYM, d); schedSelName = ''; schedDraft = null; renderSched(); }
+function schedMove(d){ if(!schedEdLeave()) return; schedYM = ymAdd(schedYM, d); schedSelName = ''; schedDraft = null; renderSched(); }
 function schedTime(t){ const m = String(t||'').match(/^(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2,'0')+':'+m[2] : ''; }
 function schedAddMin(t, n){ const [h,m] = t.split(':').map(Number); const x = Math.min(h*60+m+n, 23*60+59); return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); }
 function schedDayTxt(ds){ const [y,m,d] = ds.split('-').map(Number); return m+'/'+d+'('+SCHED_DOW[new Date(y,m-1,d).getDay()]+')'; }
@@ -1929,14 +1937,18 @@ async function schedRunOcr(src, ym, imgId){
     const n = schedFlatten(r.days).length;
     if(!n){ schedSay('이미지에서 이름을 찾지 못했습니다. [✏️ 읽은 내용 확인·고치기]에서 직접 넣을 수 있습니다.', 'bad'); schedDraft = { ym, imgId, imgW:r.W, imgH:r.H, days:{}, boxes:[], unsure:[] }; schedEditRender(); return; }
     const ocr = {}; Object.values(r.days).forEach(l=>l.forEach(s=>['haesul','dok1','dok2'].forEach(k=>{ if(s[k]) ocr[s.id+':'+k] = s[k]; })));
+    const kept = schedCarry(r.days, schedRec(ym), (schedRec(ym)||{}).imgId===imgId);   // 표에서 바꿔 둔 봉사자는 이어 둔다
+    Object.values(r.days).forEach(l=>l.forEach(s=>Object.keys(s.was||{}).forEach(k=>{ r.unsure = r.unsure.filter(u=>u!==s.id+':'+k); })));
     schedDraft = { ym, imgId, imgW: r.W, imgH: r.H, days: r.days, boxes: r.boxes, unsure: r.unsure, why: r.why || {}, ocr };
+    if(kept.n) r.note = (r.note ? r.note+' · ' : '')+'표에서 바꾼 봉사자 '+kept.n+'곳은 그대로 이어 두었습니다';
+    if(kept.lost.length) r.note = (r.note ? r.note+' · ' : '')+'표에서 바꿨던 다음 곳은 이미지에 적힌 대로 두었으니 확인해 주세요: '+kept.lost.join(' / ');
     schedSay('✅ '+n+'개를 읽었습니다. 아래에서 확인하고 [저장]을 눌러 주세요'+(r.unsure.length ? ' (노란 칸 '+r.unsure.length+'개는 이미지와 꼭 비교해 주세요)' : '')+(r.note ? ' — '+r.note : ''), 'ok');
     schedEditRender();
   }catch(e){ schedSay('❌ '+(e.message||e), 'bad'); }
 }
 async function uploadSchedImage(input){
   const f = input.files && input.files[0]; input.value = '';
-  if(!f) return;
+  if(!f || !schedEdLeave()) return;
   const fromName = schedYmFromName(f.name);
   const ym = fromName || schedYM;
   if(ym !== schedYM){ schedYM = ym; schedSelName = ''; schedDraft = null; renderSched(); }
@@ -1951,6 +1963,7 @@ async function uploadSchedImage(input){
   try{ await schedRunOcr(url, ym, added ? added.id : ''); } finally { URL.revokeObjectURL(url); }
 }
 async function schedOcrStored(){
+  if(!schedEdLeave()) return;
   const imgs = schedImgs(schedYM);
   if(!imgs.length){ schedSay('이 달 전례표 이미지가 없습니다. 먼저 [🖼 전례표 이미지 올리기]를 해 주세요', 'bad'); return; }
   const p = imgs[imgs.length-1];
@@ -1961,6 +1974,7 @@ async function schedOcrStored(){
 
 /* ── 읽은 내용 확인·고치기 ── */
 function schedEditOpen(){
+  if(!schedEdLeave()) return;
   const rec = schedRec();
   if(!schedDraft || schedDraft.ym !== schedYM){
     const img = schedImgs(schedYM).slice(-1)[0];
@@ -1985,7 +1999,8 @@ function schedEditRender(){
       const inp = (k, v, ph, w) => {
         const why = (D.why||{})[s.id+':'+k], bx = boxOf[s.id+':'+k];
         return (bx ? `<span class="se-crop" data-x="${bx.x}" data-y="${bx.y}" data-w="${bx.w}" data-h="${bx.h}" title="이미지 속 이 자리"></span>` : '')
-          + `<input class="se-in${uns.has(s.id+':'+k)?' se-unsure':''}" data-sid="${esc(s.id)}" data-k="${k}" value="${esc(v==null?'':v)}" placeholder="${ph}" style="width:${w}px" list="${k==='time'?'':'sched-dl'}"${why?` title="${esc(why)}"`:''}>`;
+          + `<input class="se-in${uns.has(s.id+':'+k)?' se-unsure':''}" data-sid="${esc(s.id)}" data-k="${k}" value="${esc(v==null?'':v)}" placeholder="${ph}" style="width:${w}px" list="${k==='time'?'':'sched-dl'}"${why?` title="${esc(why)}"`:''}>`
+          + (s.was && k in s.was ? `<span class="se-was" title="표에서 바꾸기 전 이름">← ${esc(s.was[k]||'(빈칸)')}</span>` : '');
       };
       rows.push(`<tr><td>${esc(schedDayTxt(ds))}</td>
         <td>${inp('time', s.time, '10:00', 62)}</td><td>${inp('note', s.note, '(메모)', 80)}</td>
@@ -2035,6 +2050,7 @@ function schedEditSave(){
     ['haesul','dok1'].forEach(k=>{ s[k] = String(s[k]||'').trim(); });
     if(s.dok2!==null && s.dok2!==undefined) s.dok2 = String(s.dok2).trim();
     if(s.extraDoks) s.extraDoks = Array.from(s.extraDoks, n=>String(n||'').trim());
+    if(s.was){ Object.keys(s.was).forEach(k=>{ if(s.was[k]===schedCur(s, k)) delete s.was[k]; }); if(!Object.keys(s.was).length) delete s.was; }
   }));
   if(bad && !confirm('시간 형식이 이상한 칸이 '+bad+'개 있습니다 (예: 10:00). 그대로 저장할까요?')) return;
   Object.keys(D.days).forEach(ds=>{ D.days[ds] = D.days[ds].filter(s=>s.time || s.haesul || s.dok1 || s.dok2); if(!D.days[ds].length) delete D.days[ds]; });
@@ -2057,7 +2073,7 @@ function schedLearnFrom(D){
   const isName = n => /^[가-힣]{2,5}$/.test(n);
   Object.values(D.days).forEach(l=>l.forEach(s=>['haesul','dok1','dok2'].forEach(k=>{
     const now = String(s[k]||'').trim(), was = D.ocr[s.id+':'+k];
-    if(!isName(now)) return;
+    if(!isName(now) || (s.was && k in s.was)) return;   // 표에서 바꾼 봉사자는 잘못 읽은 것이 아니다
     if(!known.has(now) && !everyone.has(now) && !L.names.includes(now)) L.names.push(now);
     if(was && isName(was) && was !== now){ const key = was+'>'+now; L.fix[key] = (L.fix[key]||0) + 1; }
   })));
@@ -2089,16 +2105,19 @@ function renderSched(){
   const hits = (rec && main && rec.imgId===main.id ? (rec.boxes||[]) : []).map(b=>{
     const s = slotById[b.sid]; const nm = s ? String(schedNm(s, b.role)||'').trim() : ''; if(!nm) return '';
     const pad = 2;
-    return `<button type="button" class="sched-hit" data-nm="${esc(nm)}" title="${esc(nm)}" style="left:${((b.x-pad)/W*100).toFixed(2)}%;top:${((b.y-pad)/H*100).toFixed(2)}%;width:${((b.w+pad*2)/W*100).toFixed(2)}%;height:${((b.h+pad*2)/H*100).toFixed(2)}%"></button>`;
+    const was = s.was && b.role in s.was ? (s.was[b.role]||'(빈칸)') : '';
+    return `<button type="button" class="sched-hit" data-nm="${esc(nm)}"${was?` data-was="${esc(was)}"`:''} title="${esc(nm+(was?' (표에서 바꿈, 바꾸기 전: '+was+')':''))}" style="left:${((b.x-pad)/W*100).toFixed(2)}%;top:${((b.y-pad)/H*100).toFixed(2)}%;width:${((b.w+pad*2)/W*100).toFixed(2)}%;height:${((b.h+pad*2)/H*100).toFixed(2)}%"></button>`;
   }).join('');
+  const wasL = schedWasList(days);
   imgBox.innerHTML = main
     ? `<div class="sched-imgs"><div class="si"><img class="ph" data-ok="1" data-pid="${esc(main.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" alt="${esc(main.name)}">${hits}
         <button class="ph-x no-print" data-photo-del="${esc(main.id)}" data-scope="liturgy" data-ym="${esc(schedYM)}" title="전례표 이미지 삭제">✕</button></div></div>
+       ${wasL.length ? '<div class="hint">✏️ 표에서 바꾼 봉사자 '+wasL.length+'곳 (이미지는 올린 그대로입니다): '+wasL.map(w=>esc(schedWasTx(w))).join(' / ')+'</div>' : ''}
        ${imgs.length > 1 ? '<div class="hint">이 달 전례표 이미지가 '+imgs.length+'장 있습니다 (마지막에 올린 것을 보여 줍니다).</div>' : ''}`
     : '<div class="hint no-print" style="margin:0">이 달 전례표 이미지가 아직 없습니다. [🖼 전례표 이미지 올리기]로 올려 주세요.</div>';
   imgBox.querySelectorAll('img.ph').forEach(async im=>{ try{ im.src = await photoUrl(im.dataset.pid); }catch(e){ im.alt = '이미지를 불러오지 못했습니다'; } });
   schedFillNames();
-  document.getElementById('sched-grid').innerHTML = schedList.length ? schedGridHtml(days) : '<div class="hint">아직 읽은 시간표가 없습니다.</div>';
+  schedGridDraw();
   schedEditRender();
   schedPick(schedSelName, true);
 }
@@ -2108,21 +2127,25 @@ function schedFillNames(){
   sel.innerHTML = '<option value="">— 이름 ('+names.length+'명) —</option>' + names.map(n=>`<option value="${esc(n)}">${esc(n)} (${schedList.filter(a=>a.name===n).length})</option>`).join('');
   sel.value = names.includes(schedSelName) ? schedSelName : '';
 }
-function schedGridHtml(days){
+function schedGridHtml(days, ed){
   const [y,m] = schedYM.split('-').map(Number);
   const first = new Date(y, m-1, 1), last = new Date(y, m, 0).getDate();
   const today = fmtDate(new Date());
-  const nm = n => n ? `<button type="button" class="sched-nm" data-nm="${esc(n)}">${esc(n)}</button>` : '';
+  const names = ed ? schedEdNames() : [];
+  const nm = (s, k) => { const n = schedCur(s, k), w = s.was && k in s.was ? s.was[k] : null;
+    return (n ? `<button type="button" class="sched-nm" data-nm="${esc(n)}">${esc(n)}</button>` : '') + (w!==null ? ` <span class="sched-was" title="표에서 바꾸기 전 이름">${esc(w||'빈칸')}</span>` : ''); };
   const cell = d => {
     const ds = y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
     const dow = new Date(y, m-1, d).getDay();
-    const html = (days[ds] || []).filter(s=>s && schedRoles(s).length).map(s=>{
+    const html = (days[ds] || []).filter(s=>s && (ed || schedRoles(s).length || s.was)).map(s=>{
+      const head = `<div class="slot"><span class="stime">${esc(schedTime(s.time)||s.time||'')}</span>${s.note?` <span class="snote">${esc(s.note)}</span>`:''}`;
+      const show = k => schedCur(s, k) || (s.was && k in s.was), one = s.dok2===null || s.dok2===undefined, xs = (s.extraDoks||[]).map((n,i)=>'x'+i);
+      if(ed) return head + ['haesul', 'dok1', ...(one ? [] : ['dok2']), ...xs].map(k=>`<div><span class="rl">${k==='haesul' ? '해설' : k==='dok1' ? (one ? '독서' : '1독') : k==='dok2' ? '2독' : (+k.slice(1)+3)+'독'}</span> ${schedEdSel(ds, s, k, names)}</div>`).join('') + '</div>';
       const docs = [];
-      if(s.dok1) docs.push((s.dok2===null||s.dok2===undefined ? '' : '1 ')+nm(s.dok1));
-      if(s.dok2) docs.push('2 '+nm(s.dok2));
-      (s.extraDoks||[]).forEach((n,i)=>{ if(n) docs.push((i+3)+' '+nm(n)); });
-      return `<div class="slot"><span class="stime">${esc(schedTime(s.time)||s.time||'')}</span>${s.note?` <span class="snote">${esc(s.note)}</span>`:''}`
-        + (s.haesul ? `<div><span class="rl">해설</span> ${nm(s.haesul)}</div>` : '')
+      if(show('dok1')) docs.push((one ? '' : '1 ')+nm(s, 'dok1'));
+      if(show('dok2')) docs.push('2 '+nm(s, 'dok2'));
+      xs.forEach((k,i)=>{ if(show(k)) docs.push((i+3)+' '+nm(s, k)); });
+      return head + (show('haesul') ? `<div><span class="rl">해설</span> ${nm(s, 'haesul')}</div>` : '')
         + (docs.length ? `<div><span class="rl">독서</span> ${docs.join(' ')}</div>` : '') + '</div>';
     }).join('');
     return `<td class="${dow===0?'sun':dow===6?'sat':''}${ds===today?' today':''}"><div class="dnum">${d}</div>${html}</td>`;
@@ -2132,7 +2155,135 @@ function schedGridHtml(days){
   for(let d=1; d<=last; d++){ row += cell(d); if((first.getDay()+d) % 7 === 0){ rows += '<tr>'+row+'</tr>'; row = ''; } }
   if(row){ const left = 7 - ((first.getDay()+last) % 7); for(let i=0;i<left;i++) row += '<td class="out"></td>'; rows += '<tr>'+row+'</tr>'; }
   const head = '<tr>'+SCHED_DOW.map((w,i)=>`<th class="${i===0?'sun':i===6?'sat':''}">${w}</th>`).join('')+'</tr>';
-  return `<div class="sched-wrap"><table class="sched">${head}${rows}</table></div>`;
+  return `<div class="sched-wrap"><table class="sched${ed?' ed':''}">${head}${rows}</table></div>`;
+}
+/* ── 표에서 봉사자 고치기 ──
+   올린 이미지는 그대로 두고 시간표(S.scheds)의 이름만 바꾼다. 바꾸기 전 이름은 그 미사의 was:{역할:이름} 에 남겨 표에 줄을 그어 보여 주고,
+   처음 이름으로 돌아오면 지운다. 사람이 바뀐 것이지 잘못 읽은 것이 아니므로 이름 읽기 학습(schedLearn)에는 넣지 않는다.
+   schedEd = { ym, set:{ '날짜|미사 id|역할': {from, to} } } : 고치는 중(아직 저장 안 함) */
+let schedEd = null, schedEdMsg = null;   // schedEdMsg = { ym, t, c, who:[방금 바뀐 사람] }
+const schedEdOn = () => schedEd && schedEd.ym===schedYM ? schedEd : null;
+const schedEdN = () => schedEdOn() ? Object.keys(schedEd.set).length : 0;
+const schedCur = (s, k) => String(schedNm(s, k)||'').trim();
+const schedRoleTx = (s, k) => k==='haesul' ? '해설' : k==='dok1' ? (s.dok2===null||s.dok2===undefined ? '독서' : '1독서') : k==='dok2' ? '2독서' : (+k.slice(1)+3)+'독서';
+function schedEdSlot(days, key){ const [ds, id, k] = key.split('|'); return { ds, k, s:((days||{})[ds]||[]).find(x=>x && String(x.id)===id) }; }
+function schedSwap(s, k, name){
+  const now = schedCur(s, k); if(now===name) return false;
+  const was = Object.assign({}, s.was), org = k in was ? was[k] : now;
+  schedSetNm(s, k, name);
+  if(org===name) delete was[k]; else was[k] = org;
+  if(Object.keys(was).length) s.was = was; else delete s.was;
+  return true;
+}
+function schedWasList(days){   // 표에서 바꾼 곳 전부
+  const out = [];
+  Object.keys(days||{}).sort().forEach(ds=>(days[ds]||[]).forEach(s=>Object.keys((s && s.was)||{}).forEach(k=>out.push({ ds, s, k, from:s.was[k]||'', to:schedCur(s, k) }))));
+  return out;
+}
+const schedWasTx = w => schedDayTxt(w.ds)+' '+(schedTime(w.s.time)||w.s.time||'')+' '+schedRoleTx(w.s, w.k)+' '+(w.from||'(빈칸)')+' → '+(w.to||'(비움)');
+/* 이미지를 다시 읽거나 새로 올렸을 때, 표에서 바꿔 둔 봉사자를 새로 읽은 시간표에 옮긴다. same: 같은 이미지를 다시 읽음 */
+function schedCarry(days, rec, same){
+  const out = { n:0, lost:[] };
+  schedWasList(rec && rec.days).forEach(w=>{
+    const list = days[w.ds]||[], t = schedTime(w.s.time), at = list.filter(x=>schedTime(x.time)===t);
+    const s = at.find(x=>schedCur(x, w.k)===w.from) || at.find(x=>x.id===w.s.id) || (at.length===1 ? at[0] : null) || list.find(x=>w.from && schedCur(x, w.k)===w.from);
+    const now = s ? schedCur(s, w.k) : '';
+    if(s && now===w.to) return;                                          // 새 이미지에 이미 바뀐 이름으로 적혀 있다
+    if(!s || (!same && now!==w.from)){ out.lost.push(schedWasTx(w)); return; }   // 새 이미지에 다른 사람이 적혀 있으면 이미지를 따른다
+    schedSetNm(s, w.k, w.to); s.was = Object.assign({}, s.was, { [w.k]: w.from || now }); out.n++;
+  });
+  return out;
+}
+function schedEdLeave(){   // 저장 안 한 것이 있으면 물어보고 닫는다
+  const n = schedEdN(); if(n && !confirm('표에서 바꾼 봉사자 '+n+'곳을 아직 저장하지 않았습니다. 저장하지 않고 계속할까요?')) return false;
+  if(schedEd){ schedEd = null; schedGridDraw(); }
+  return true;
+}
+function schedGridDraw(){
+  const box = document.getElementById('sched-grid'); if(!box) return;
+  const days = (schedRec()||{}).days || {}, old = box.querySelector('.sched-wrap'), x = old ? old.scrollLeft : 0;
+  if(schedEd && schedEd.ym!==schedYM) schedEd = null;
+  if(schedEd) Object.keys(schedEd.set).forEach(key=>{ const { s, k } = schedEdSlot(days, key); if(!s || schedCur(s, k)!==schedEd.set[key].from) delete schedEd.set[key]; });   // 그 사이 다른 기기에서 바뀐 곳
+  const has = Object.values(days).some(l=>(l||[]).length);
+  if(!has){ schedEd = null; box.innerHTML = '<div class="hint">아직 읽은 시간표가 없습니다.</div>'; return; }
+  const m = schedEdMsg && schedEdMsg.ym===schedYM ? schedEdMsg : null, ed = schedEdOn();
+  box.innerHTML = (ed
+      ? '<div class="hint" style="margin:6px 0">바꿀 이름을 누르고 봉사자를 고른 뒤 아래 <b>[저장]</b>을 누르세요. 명부에 없는 분은 맨 아래 <b>직접 쓰기</b>로 넣습니다. 올린 이미지는 바뀌지 않습니다.</div>'
+      : '<div class="row" style="margin:6px 0"><button class="btn btn-sm btn-p" data-sg-act="start">✏️ 봉사자 고치기</button><span class="status" id="sg-msg"></span></div>')
+    + (ed ? '' : schedCalNote(m)) + schedGridHtml(days, ed) + (ed ? '<div class="sg-bar" id="sg-bar"></div>' : '');
+  const st = document.getElementById('sg-msg'); if(st && m){ st.textContent = m.t; st.style.color = m.c==='bad' ? 'var(--bad)' : 'var(--ok)'; }
+  const w = box.querySelector('.sched-wrap'); if(w) w.scrollLeft = x;
+  if(ed) schedEdBar();
+}
+function schedEdSel(ds, s, k, names){   // 이름 고르는 칸
+  const key = ds+'|'+s.id+'|'+k, now = schedCur(s, k), e = schedEd.set[key], v = e ? e.to : now, was = s.was && s.was[k];
+  const list = names.slice(); [now, v, was].forEach(n=>{ if(n && !list.includes(n)) list.unshift(n); });
+  return `<select class="sg-in${e?' sg-ch':''}" data-sg="${esc(key)}" aria-label="${esc(schedDayTxt(ds)+' '+(s.time||'')+' '+schedRoleTx(s, k))}"><option value="">(비움)</option>`
+    + list.map(n=>`<option value="${esc(n)}"${n===v?' selected':''}>${esc(n)}</option>`).join('') + '<option value="+">✎ 직접 쓰기…</option></select>';
+}
+function schedEdStart(){
+  if(schedDraft && schedDraft.ym===schedYM){ schedEdMsg = { ym:schedYM, t:'위에 열려 있는 [읽은 내용 확인·고치기]를 먼저 저장하거나 닫아 주세요', c:'bad' }; schedGridDraw(); return; }
+  schedEd = { ym:schedYM, set:{} }; schedEdMsg = null; schedGridDraw(); schedPick('', true);
+}
+function schedEdBar(){
+  const bar = document.getElementById('sg-bar'), ed = schedEdOn(); if(!bar || !ed) return;
+  const days = JSON.parse(JSON.stringify((schedRec()||{}).days||{})), rows = [], warn = [];
+  Object.keys(ed.set).sort().forEach(key=>{ const { ds, s, k } = schedEdSlot(days, key), e = ed.set[key]; if(!s) return; schedSetNm(s, k, e.to); rows.push({ ds, s, k, from:e.from, to:e.to }); });
+  rows.forEach(r=>{   // 같은 미사에 같은 사람이 두 번
+    if(!r.to) return;
+    const n = schedFlatten({ [r.ds]:days[r.ds] }).filter(a=>a.name===r.to && a.time===schedTime(r.s.time)).length, t = schedDayTxt(r.ds)+' '+schedTime(r.s.time)+' 미사에 '+r.to+' 님이 '+n+'번 들어 있습니다';
+    if(n>1 && !warn.includes(t)) warn.push(t);
+  });
+  bar.innerHTML = (rows.length ? '<div>바꾼 곳 <b>'+rows.length+'</b> · '+rows.map(r=>esc(schedWasTx(r))).join(' / ')+'</div>' : '<div style="color:var(--muted)">아직 바꾼 곳이 없습니다.</div>')
+    + warn.map(t=>'<div style="color:var(--bad)">⚠ '+esc(t)+'</div>').join('')
+    + '<div class="row" style="margin-top:6px"><button class="btn btn-sm btn-p" data-sg-act="save"'+(rows.length?'':' disabled')+'>💾 저장</button><button class="btn btn-sm" data-sg-act="cancel">취소</button></div>';
+}
+function schedEdChange(el){
+  const ed = schedEdOn(); if(!ed) return;
+  const key = el.dataset.sg, { ds, s, k } = schedEdSlot((schedRec()||{}).days, key); if(!s) return;
+  const from = schedCur(s, k);
+  if(el.tagName==='SELECT' && el.value==='+'){   // 직접 쓰기: 고르는 칸을 쓰는 칸으로 바꾼다
+    const i = document.createElement('input'); i.className = 'sg-in'; i.dataset.sg = key; i.placeholder = '이름'; i.maxLength = 20; i.setAttribute('aria-label', el.getAttribute('aria-label'));
+    delete ed.set[key]; el.replaceWith(i); i.focus(); schedEdBar(); return;
+  }
+  let v = el.value.replace(/[|]/g,'').replace(/\s+/g,' ').trim();
+  if(el.tagName==='INPUT' && !v) v = from;       // 쓰지 않고 나오면 그대로 둔다 (비우려면 '(비움)'을 고른다)
+  if(v===from) delete ed.set[key]; else ed.set[key] = { from, to:v };
+  if(el.tagName==='INPUT'){ const t = document.createElement('template'); t.innerHTML = schedEdSel(ds, s, k, schedEdNames()); el.replaceWith(t.content.firstChild); }
+  else el.classList.toggle('sg-ch', !!ed.set[key]);
+  schedEdBar();
+}
+function schedEdNames(){ return [...new Set([...schedRoster(schedYM), ...schedList.map(a=>a.name)])].sort((a,b)=>a.localeCompare(b,'ko')); }
+function schedEdSave(){
+  const ed = schedEdOn(), rec = schedRec(); if(!ed || !rec) return;
+  const who = new Set(); let n = 0;
+  Object.keys(ed.set).forEach(key=>{
+    const { s, k } = schedEdSlot(rec.days, key), e = ed.set[key];
+    if(s && schedCur(s, k)===e.from && schedSwap(s, k, e.to)){ n++; [e.from, e.to].forEach(x=>{ if(x) who.add(x); }); }
+  });
+  schedEd = null;
+  if(n){
+    if(schedDraft && schedDraft.ym===schedYM) schedCarry(schedDraft.days, rec, true);   // 그 사이 이미지 읽기가 끝나 있으면 거기에도
+    persist();
+  }
+  schedEdMsg = { ym:schedYM, t: n ? '✅ 봉사자 '+n+'곳을 바꿔 저장했습니다' : '바뀐 곳이 없습니다', c:'ok', who:[...who] };
+  renderSched();
+}
+/* 바뀐 사람의 일정이 이미 일정 달력에 들어 있으면 달력도 맞추라고 알린다 */
+function schedCalNote(m){
+  const names = new Set((m && m.who)||[]); schedWasList((schedRec()||{}).days).forEach(w=>{ if(w.from) names.add(w.from); if(w.to) names.add(w.to); });
+  const L = [...names].map(n=>({ n, d:schedCalDiff(n) })).filter(x=>x.d.has && (x.d.add.length || x.d.del.length));
+  if(!L.length) return '';
+  return '<div class="sg-cal">📅 일정 달력에는 바꾸기 전 일정이 들어 있습니다 — '
+    + L.map(x=>'<b>'+esc(x.n)+'</b> '+[x.d.del.length ? '뺄 것 '+x.d.del.length+'건' : '', x.d.add.length ? '넣을 것 '+x.d.add.length+'건' : ''].filter(Boolean).join(', ')).join(' · ')
+    + ' <button class="btn btn-sm" data-sg-act="cal" data-who="'+esc(L.map(x=>x.n).join('|'))+'">달력도 맞추기</button></div>';
+}
+function schedEdCal(names){
+  let a = 0, r = 0; calEnsure();
+  names.forEach(n=>{ const c = schedCalApply(n, true); a += c.added; r += c.removed; });
+  if(a || r){ persist(); renderCalendar(); calAutoSync(); }
+  schedEdMsg = { ym:schedYM, c:'ok', t:'✅ 일정 달력에 '+[a?'넣은 것 '+a+'건':'', r?'뺀 것 '+r+'건':''].filter(Boolean).join(', ')+(gTokenValid() ? ' — 구글 캘린더에도 반영 중' : (S.gcal||{}).calId ? ' (구글에는 [📅 일정]의 동기화 버튼을 누르면 반영됩니다)' : '') };
+  schedGridDraw(); schedPick(schedSelName, true);
 }
 function schedMine(){ return schedList.filter(a=>a.name===schedSelName); }
 function schedPick(name, quiet){
@@ -2155,26 +2306,27 @@ function schedPick(name, quiet){
   if(!quiet) box.scrollIntoView({behavior:'smooth', block:'nearest'});
 }
 function schedEvId(a){ return ('sch'+a.date.replace(/-/g,'')+a.time.replace(':','')+'_'+a.role+'_'+a.name).replace(/[.#$\[\]\/\s]/g,'_'); }
-// 일정 달력(S.events)에 넣는다. 같은 일정은 덮어쓰고, 전례표에서 빠진 이 사람의 그 달 일정은 지운다.
+// 이 사람의 그 달 전례표 일정과 일정 달력(S.events)의 차이. has: 달력에 이 사람의 그 달 전례표 일정이 있다
+function schedCalDiff(name){
+  const want = schedList.filter(a=>a.name===name).map(a=>({ id:schedEvId(a), date:a.date, start:a.time, end: a.time ? schedAddMin(a.time, 60) : '', group:'liturgy',
+    title: a.role+' '+a.name, place:'교하성당', memo: '전례표'+(a.note?' '+a.note:''), src:'전례표', person:a.name }));
+  const keep = new Set(want.map(w=>w.id)), ev = S.events || {};
+  const mine = Object.values(ev).filter(e=>e && e.src==='전례표' && e.person===name && String(e.date||'').startsWith(schedYM+'-'));
+  return { has: mine.length>0, add: want.filter(w=>!ev[w.id]), del: mine.filter(e=>!keep.has(e.id)),
+    mod: want.filter(w=>ev[w.id] && !['date','start','end','title','place','memo','group'].every(k=>(ev[w.id][k]||'')===(w[k]||''))) };
+}
+// 같은 일정은 덮어쓰고, 전례표에서 빠진 일정은 지운다. soft: 달력에서 손으로 고친 일정은 그대로 둔다
+function schedCalApply(name, soft){
+  const d = schedCalDiff(name), put = [...d.add, ...(soft ? [] : d.mod)];
+  put.forEach(w=>{ S.events[w.id] = Object.assign({}, S.events[w.id] || {}, w, { updatedAt: Date.now(), dirty: true }); });
+  d.del.forEach(e=>{ if(e.gid) S.evDel[e.gid] = true; delete S.events[e.id]; });
+  return { added:d.add.length, changed: soft ? 0 : d.mod.length, removed:d.del.length };
+}
+// 일정 달력(S.events)에 넣는다
 function schedToCalendar(){
-  const mine = schedMine(); if(!mine.length) return;
+  if(!schedMine().length) return;
   calEnsure();
-  const keep = new Set(); let added = 0, changed = 0, removed = 0;
-  mine.forEach(a=>{
-    const id = schedEvId(a); keep.add(id);
-    const old = S.events[id];
-    const nu = { id, date:a.date, start:a.time, end: a.time ? schedAddMin(a.time, 60) : '', group:'liturgy',
-      title: a.role+' '+a.name, place:'교하성당', memo: '전례표'+(a.note?' '+a.note:''), src:'전례표', person:a.name };
-    if(old && ['date','start','end','title','place','memo','group'].every(k=>(old[k]||'')===(nu[k]||''))) return;
-    S.events[id] = Object.assign({}, old || {}, nu, { updatedAt: Date.now(), dirty: true });
-    old ? changed++ : added++;
-  });
-  Object.values(S.events).forEach(e=>{
-    if(e && e.src==='전례표' && e.person===schedSelName && String(e.date||'').startsWith(schedYM+'-') && !keep.has(e.id)){
-      if(e.gid) S.evDel[e.gid] = true;
-      delete S.events[e.id]; removed++;
-    }
-  });
+  const { added, changed, removed } = schedCalApply(schedSelName);
   const st = document.getElementById('sched-pick-status');
   if(!added && !changed && !removed){ if(st){ st.textContent = '이미 모두 들어 있습니다.'; st.style.color = 'var(--ok)'; } return; }
   persist(); renderCalendar(); calAutoSync();
@@ -2220,7 +2372,20 @@ function schedToIcs(){
 }
 document.getElementById('sched-card') && document.getElementById('sched-card').addEventListener('click', e=>{
   const b = e.target.closest('.sched-nm, .sched-hit');
-  if(b){ e.stopPropagation(); schedPick(b.dataset.nm === schedSelName ? '' : b.dataset.nm); return; }
+  if(b){
+    e.stopPropagation(); schedPick(b.dataset.nm === schedSelName ? '' : b.dataset.nm);
+    if(b.dataset.was && schedSelName) schedSay('이 자리는 표에서 '+b.dataset.was+' → '+b.dataset.nm+'(으)로 바꾼 곳입니다');
+    return;
+  }
+  const g = e.target.closest('[data-sg-act]');
+  if(g){
+    const act = g.dataset.sgAct;
+    if(act==='start') schedEdStart();
+    else if(act==='save') schedEdSave();
+    else if(act==='cancel') schedEdLeave();
+    else if(act==='cal') schedEdCal(g.dataset.who.split('|'));
+    return;
+  }
   const a = e.target.closest('[data-se-act]'); if(!a || !schedDraft) return;
   const act = a.dataset.seAct;
   if(act==='save') schedEditSave();
@@ -2233,6 +2398,7 @@ document.getElementById('sched-card') && document.getElementById('sched-card').a
     schedEditRender();
   }
 }, true);
+document.getElementById('sched-card') && document.getElementById('sched-card').addEventListener('change', e=>{ const el = e.target.closest('.sg-in'); if(el) schedEdChange(el); });
 function downloadMeetDocx(scope){
   const bar = document.querySelector(`.prt-bar[data-scope="${scope}"]`); if(!bar) return;
   let a = bar.querySelector('[data-prt=from]').value || '0000-01', b = bar.querySelector('[data-prt=to]').value || '9999-12';
@@ -5525,7 +5691,7 @@ function clearLocalData(){
   savedSeq = editSeq;
   try{ localStorage.removeItem(LS_KEY); }catch(e){}
   rdYM = null; rdName = ''; rdEdit = ''; document.getElementById('rd-body').innerHTML = ''; document.getElementById('rd-paste').innerHTML = ''; rdSay(''); regClose();
-  schedCache = null; schedList = []; schedSelName = '';   // 시간표 작성기 자료도 화면에서 지운다
+  schedCache = null; schedList = []; schedSelName = ''; schedDraft = null; schedEd = null; schedEdMsg = null;   // 시간표 작성기 자료도 화면에서 지운다
   S = { meetings:{}, suggestions:[], finance:{}, advances:[], members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{}, scheds:{}, schedLearn:{}, units:{} };
   finYM = ymNow();
   renderAll();
