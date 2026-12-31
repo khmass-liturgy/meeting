@@ -414,6 +414,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <button data-tab="finance" onclick="showTab('finance')">회비관리</button>
     <button data-tab="member" onclick="showTab('member')">단원관리</button>
     <button data-tab="attend" onclick="showTab('attend')">출석부</button>
+    <button data-tab="studio" onclick="showTab('studio')">🎬 사진·동영상 편집</button>
     <button data-tab="stats" onclick="showTab('stats')">봉사통계</button>
   </nav>
 </header>
@@ -791,6 +792,9 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 </section>
 
 <!-- ═══════ 사목평의회 / 남성총구역 (같은 틀 — 내용은 JS 가 채운다) ═══════ -->
+<!-- ═══════ 사진·동영상 편집 (촬영팀) — 화면과 기능은 studio/ 폴더, 탭을 열 때 불러온다 ═══════ -->
+<section class="tab" id="tab-studio"><div id="studio-host"></div></section>
+
 <section class="tab" id="tab-pastoral"></section>
 <section class="tab" id="tab-men"></section>
 <section class="tab" id="tab-calendar"></section>
@@ -1022,7 +1026,7 @@ const UNITS = {
   angel:   { label:'천사회',  meetTitle:'회의',     memberWord:'회원', leftWord:'탈퇴', place:'',
              tabs:['meeting','suggest','finance'], events:false },
   film:    { label:'촬영팀',  meetTitle:'회의',     memberWord:'팀원', place:'',
-             tabs:['meeting','suggest','member','attend'], events:false }
+             tabs:['meeting','suggest','member','attend','studio'], events:false }
 };
 const leftWord = () => UNIT().leftWord || '탈단';
 const hasFin = () => UNIT().tabs.includes('finance');                      // 회비관리가 있는 단체인지 (없으면 안내 글에서 회비를 뺀다)
@@ -1095,6 +1099,28 @@ function showTab(id){
   curLitTab = id;
   if(id === 'stats') renderServe();
   if(id === 'reading') renderReading();
+  if(id === 'studio') openStudio();
+}
+/* ── 사진·동영상 편집 (studio/) ──
+   탭을 처음 열 때만 불러오므로 다른 메뉴는 느려지지 않는다. 기능을 늘리는 방법은 studio/README.md. */
+const STUDIO_VER = '1';   // studio/ 아래 파일을 고치면 올린다
+let STUDIO = null, studioBusy = false, studioTry = 0;
+async function openStudio(){
+  if(STUDIO || studioBusy) return;
+  const host = document.getElementById('studio-host');
+  studioBusy = true;
+  host.innerHTML = '<div class="card hint">편집 화면을 불러오는 중…</div>';
+  try{
+    const m = await import('./studio/studio.js?v='+STUDIO_VER+(studioTry ? '.'+studioTry : ''));
+    STUDIO = await m.openStudio(host, {
+      photoMonth: () => document.getElementById('meet-ym').value || ymNow(),
+      // 편집한 사진을 회의록 사진으로 올린다 (올리기·한도·저장은 회의록과 같은 길)
+      attachPhoto: async (file, ym, st) => { meetUnit === 'film' || renderUnit(); return !!(await uploadPhotos('liturgy', { files:[file], value:'' }, { ym, st })); }
+    });
+  }catch(e){
+    studioTry++;
+    host.innerHTML = '<div class="card"><p class="hint">❌ 편집 화면을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.</p><button class="btn btn-sm" onclick="openStudio()">다시 불러오기</button></div>';
+  }finally{ studioBusy = false; }
 }
 function showCat(cat){
   curCat = cat;
@@ -5766,6 +5792,7 @@ async function reloadForUpdate(){
   const warn = [];
   if(editSeq!==savedSeq) warn.push('서버에 아직 저장되지 않은 수정(충돌로 보류된 것 포함)');
   unsavedForms().forEach(f=>warn.push(f+'에 쓰다 만 글'));
+  if(STUDIO && STUDIO.dirty()) warn.push('촬영팀에서 편집하고 아직 저장하지 않은 사진·동영상');
   if(warn.length && !confirm('새로고침하면 아래 내용이 사라질 수 있습니다:\n - '+warn.join('\n - ')+'\n\n먼저 저장하려면 [취소]를 누르세요. 그래도 새로고침할까요?')) return;
   location.reload();
 }

@@ -1,0 +1,77 @@
+/* 사진·동영상 편집 — 색과 글꼴은 index.html 의 것을 그대로 쓴다. 이름은 모두 st- 로 시작한다. */
+.st-tools{display:flex;gap:8px;margin-bottom:10px}
+.st-tools button{font-family:inherit;font-size:15px;font-weight:700;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer}
+.st-tools button.on{background:var(--wine);border-color:var(--wine);color:#fff}
+.st-root.drop{outline:3px dashed var(--gold);outline-offset:4px;border-radius:12px}
+.st-credit a{color:inherit}
+.st-empty{text-align:center;padding:54px 14px;border:2px dashed var(--line);border-radius:12px;color:var(--muted)}
+.st-empty p{margin-bottom:14px}
+.st-work{position:relative}
+.st-top{margin-bottom:10px}
+.st-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.st-stage{background:#2a2624;border-radius:10px;display:flex;justify-content:center;align-items:center;overflow:hidden;min-height:180px}
+.st-cv{position:relative;line-height:0}
+.st-cv>canvas{display:block;max-width:100%;max-height:62vh}
+.st-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.st-tabs button,.st-chip{font-family:inherit;font-size:13px;padding:6px 11px;border-radius:18px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;white-space:nowrap}
+.st-tabs button.on{background:var(--wine);border-color:var(--wine);color:#fff;font-weight:700}
+.st-chip.on{background:#FBF0D6;border-color:var(--gold);font-weight:700}
+.st-chips{display:flex;flex-wrap:wrap;gap:5px}
+.st-panel>*{margin-bottom:10px}
+.st-panel .row,.st-panel{font-size:13.5px}
+.st-field{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.st-field>.st-chips{flex:1;min-width:200px}
+.st-lab{font-size:12.5px;color:var(--muted);min-width:62px}
+.st-slider{display:flex;align-items:center;gap:8px;margin:7px 0}
+.st-slider input,.st-bar input{flex:1;min-width:60px;padding:0;border:none;background:none;accent-color:var(--wine);height:26px}
+.st-val{min-width:42px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
+.st-colors{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.st-dot{width:26px;height:26px;border-radius:50%;border:1px solid #bbb;cursor:pointer;padding:0}
+.st-dot.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--gold)}
+.st-colors input[type=color]{width:38px;height:30px;padding:2px}
+.st-text{min-height:62px}
+.st-num{width:76px;padding:5px 6px}
+.st-check{display:flex;align-items:center;gap:6px;margin:8px 0;cursor:pointer}
+.st-name{font-weight:700;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-line{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+/* 자르기 네모 */
+.st-region{position:absolute;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55);cursor:move;touch-action:none;z-index:3}
+.st-region.dim{box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 0 4000px rgba(0,0,0,.45)}
+.st-cv:has(.st-region.dim){overflow:hidden}
+.st-h{position:absolute;width:30px;height:30px;transform:translate(-50%,-50%);touch-action:none}
+.st-h::after{content:"";position:absolute;inset:8px;background:var(--gold);border:2px solid #fff;border-radius:50%}
+.st-h-nw{left:0;top:0;cursor:nwse-resize}.st-h-n{left:50%;top:0;cursor:ns-resize}.st-h-ne{left:100%;top:0;cursor:nesw-resize}.st-h-e{left:100%;top:50%;cursor:ew-resize}
+.st-h-se{left:100%;top:100%;cursor:nwse-resize}.st-h-s{left:50%;top:100%;cursor:ns-resize}.st-h-sw{left:0;top:100%;cursor:nesw-resize}.st-h-w{left:0;top:50%;cursor:ew-resize}
+/* 자르기는 사진 끝까지 네모가 닿으므로 손잡이를 안쪽에 둔다 */
+.dim .st-h-nw{transform:translate(-25%,-25%)}.dim .st-h-n{transform:translate(-50%,-25%)}.dim .st-h-ne{transform:translate(-75%,-25%)}.dim .st-h-e{transform:translate(-75%,-50%)}
+.dim .st-h-se{transform:translate(-75%,-75%)}.dim .st-h-s{transform:translate(-50%,-75%)}.dim .st-h-sw{transform:translate(-25%,-75%)}.dim .st-h-w{transform:translate(-25%,-50%)}
+.st-region.fixed .st-h-n,.st-region.fixed .st-h-s,.st-region.fixed .st-h-e,.st-region.fixed .st-h-w{display:none}
+/* 동영상 */
+.st-bar{display:flex;align-items:center;gap:10px;margin:8px 0}
+.st-play{min-width:78px}
+.st-clock{font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-line-clips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px;position:relative}
+.st-clip{flex:0 0 auto;border:2px solid var(--line);border-radius:8px;background:#fff;padding:3px;cursor:pointer;font-family:inherit;font-size:11.5px;color:var(--ink)}
+.st-clip.on{border-color:var(--gold);background:#FBF0D6}
+.st-clip span{display:block;margin-top:2px;font-variant-numeric:tabular-nums}
+.st-thumb{display:block;width:92px;height:52px;border-radius:5px}
+.st-trim{position:relative;height:58px;border-radius:7px;overflow:hidden;touch-action:none;cursor:pointer;background:#ddd}
+.st-trim-pic{width:100%;height:100%;display:block}
+.st-trim i{position:absolute;top:0;bottom:0;pointer-events:none}
+.st-trim-a{left:0;background:rgba(30,24,20,.66);border-right:7px solid var(--gold-l);box-sizing:content-box}
+.st-trim-b{right:0;background:rgba(30,24,20,.66);border-left:7px solid var(--gold-l);box-sizing:content-box}
+.st-trim-now{width:2px;background:#fff;box-shadow:0 0 3px #000}
+.st-caps{max-height:150px;overflow:auto}
+.st-cap{display:block;width:100%;text-align:left;font-family:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);margin-bottom:4px;cursor:pointer;font-variant-numeric:tabular-nums}
+.st-cap.on{border-color:var(--gold);background:#FBF0D6}
+.st-out{width:100%;max-height:320px;background:#000;border-radius:8px;margin-bottom:8px}
+.st-busy{position:absolute;inset:-6px;background:rgba(251,248,241,.93);z-index:9;display:flex;justify-content:center;border-radius:10px}
+.st-busy-in{text-align:center;padding-top:90px;width:min(420px,90%)}
+.st-prog{height:12px;background:var(--line);border-radius:8px;overflow:hidden;margin:10px 0}
+.st-prog i{display:block;height:100%;width:0;background:var(--wine)}
+@media(max-width:860px){
+  .st-cols{grid-template-columns:minmax(0,1fr)}
+  .st-tools button{flex:1;padding:10px 8px;font-size:14px}
+  .st-cv>canvas{max-height:46vh}
+  .st-root button:not(.st-colors button):not(.st-clip):not(.st-cap){min-height:38px}
+}
