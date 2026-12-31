@@ -6256,8 +6256,11 @@ function rdImport(){
      - 2026년까지: 해설독서시간표 엑셀에서 불러온 달. S.units.liturgy.serveStats['YYYY-MM']
          = { n:{이름:횟수}, sun:{이름:횟수}, wed:{이름:횟수}, sunD:날수, wedD:날수, img:1 }   (sun·wed = 일·수요일 06시 미사, 날수가 없으면 06시 자료 없음. img = 시트의 이미지를 읽은 달)
      - 2027년부터: 회의내용에 저장한 전례표(S.scheds)에서 그때그때 센다. 따로 저장하지 않으므로 전례표를 고치면 통계도 바뀐다.
+       2026년까지의 달도 전례표의 표에서 봉사자를 바꾼 적이 있으면(was) 엑셀 숫자 대신 그 전례표에서 센다.
    S.units.liturgy 에는 이 통계만 둔다(전례단의 다른 자료는 S 맨 위). S.units 안에 있어서 옛 화면이 저장해도 지워지지 않는다. */
 const SV_SCHED_FROM = '2027-01';
+const svWasN = ym => schedWasList((schedRec(ym)||{}).days).length;                                  // 그 달 전례표에서 바꾼 봉사자 수
+const svSchedOn = ym => !!schedRec(ym) && (ym >= SV_SCHED_FROM || svWasN(ym) > 0);   // 이 달은 엑셀보다 전례표를 먼저 쓴다
 let svYear = null, svImp = null;   // svYear: '2026' 처럼 해 하나, 또는 'all'
 const svStore = () => ((S.units||{}).liturgy||{}).serveStats || {};
 const svSum = o => Object.values(o||{}).reduce((a,v)=>a+Number(v||0), 0);
@@ -6290,7 +6293,7 @@ function svData(){
   new Set([...Object.keys(st), ...Object.keys(S.scheds||{})]).forEach(ym=>{
     if(!/^\d{4}-\d{2}$/.test(ym)) return;
     const x = st[ym] && svSum(st[ym].n) ? Object.assign({ src:'xls' }, st[ym]) : null;
-    const m = ym >= SV_SCHED_FROM ? svFromSched(ym) || x : x || svFromSched(ym);
+    const m = svSchedOn(ym) ? svFromSched(ym) || x : x || svFromSched(ym);
     if(m) M[ym] = m;
   });
   return M;
@@ -6347,6 +6350,7 @@ function svSrcText(M, cal, yms, isAll){
   const x = span('xls'), s = span('sched'), t = ['해설과 독서에 배정된 횟수를 합쳐서 셉니다.'];
   if(x || s) t.push('자료: '+[x && x+' 엑셀', s && s+' 회의내용의 전례표'].filter(Boolean).join(', ')+'.');
   const pic = yms.filter(ym=>M[ym].img && M[ym].src==='xls'); if(pic.length) t.push((isAll ? pic.map(svYm).join(', ') : svMon(pic))+'은 엑셀 시트의 이미지를 읽어 셌습니다.');
+  const ch = yms.filter(ym=>M[ym].src==='sched' && svWasN(ym)); if(ch.length) t.push('전례표에서 바꾼 봉사자를 반영했습니다('+ch.map(ym=>(isAll ? svYm(ym) : Number(ym.slice(5))+'월')+' '+svWasN(ym)+'곳').join(', ')+').');
   const no = isAll ? [] : cal.filter(ym=>!M[ym] && ym >= SV_SCHED_FROM);
   if(no.length && no.length<12) t.push(svMon(no)+'은 전례표를 저장하면 들어옵니다.');
   return t.join(' ');
@@ -6778,7 +6782,7 @@ function svImpRender(){
   const nw = Object.keys(I.news); if(nw.length) note.push('단원 명단과 집계표에 없던 이름: '+nw.map(n=>n+' '+svSum(I.news[n])+'회('+Object.keys(I.news[n]).map(svYm).join(', ')+')').join(', '));
   const oc = {}; I.outs.forEach(([ym,n])=>{ const k = svYm(ym)+' 시트의 '+n; oc[k] = (oc[k]||0)+1; }); if(Object.keys(oc).length) note.push('그 달 날짜가 아닌 칸에 적혀 있어 세지 않은 이름: '+Object.keys(oc).map(k=>k+' '+oc[k]+'회').join(', '));
   I.skip.forEach(([ym,why,l])=>note.push(svYm(ym)+' 시트: '+(why ? '이미지를 읽지 못했습니다('+why+'). ' : '시간표를 찾지 못했습니다. ')+(l ? '집계표의 회수를 썼습니다' : '세지 않았습니다')));
-  const mine = yms.filter(ym=>ym >= SV_SCHED_FROM && schedRec(ym)); if(mine.length) note.push(mine.map(svYm).join(', ')+'은 회의내용에 저장한 전례표를 먼저 씁니다');
+  const mine = yms.filter(svSchedOn); if(mine.length) note.push(mine.map(svYm).join(', ')+'은 회의내용에 저장한 전례표를 먼저 씁니다');
   const box = document.getElementById('sv-imp');
   box.innerHTML = `<div class="sched-pick" style="margin-top:10px"><b>${svYm(yms[0])}${yms.length>1 ? ' ~ '+svYm(yms[yms.length-1]) : ''}</b>, ${yms.length}개월 · 모두 <b><span id="sv-imp-tot"></span>회</b>를 셌습니다 (${kinds.join(', ')}).${old ? ' 이미 있는 '+old+'개월은 새 숫자로 바뀝니다.' : ''}
     ${Object.keys(I.imgs).sort().map(ym=>svRevHtml(ym, I.imgs[ym])).join('')}
