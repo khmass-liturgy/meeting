@@ -404,6 +404,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <button data-cat="men" onclick="showCat('men')">남성총구역</button>
     <button data-cat="gu92" onclick="showCat('gu92')">9-2구역</button>
     <button data-cat="angel" onclick="showCat('angel')">천사회</button>
+    <button data-cat="film" onclick="showCat('film')">촬영팀</button>
     <button data-cat="calendar" onclick="showCat('calendar')">📅 일정</button>
   </nav>
   <nav id="main-nav" style="display:none">
@@ -667,7 +668,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <tbody id="mb-body"></tbody>
     </table>
     </div>
-    <p class="hint no-print">칸을 바로 클릭해서 수정할 수 있습니다. 수정 즉시 저장됩니다. 그만둔 단원은 <b>탈단</b>을 누르면 아래 '탈단 단원'으로 옮겨집니다(삭제와 달리 기록이 남습니다).</p>
+    <p class="hint no-print">칸을 바로 클릭해서 수정할 수 있습니다. 수정 즉시 저장됩니다. 그만둔 <span class="w-mem">단원</span>은 <b>탈단</b>을 누르면 아래 '<span class="w-lt">탈단 단원</span>'으로 옮겨집니다(삭제와 달리 기록이 남습니다).</p>
   </div>
   <div class="card">
     <h2><span id="lm-title">🚪 탈단 단원</span> <span class="pill" id="lm-count"></span></h2>
@@ -677,7 +678,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <input type="text" id="lm-joined" placeholder="입단일 (예: 2008-01)" style="width:140px">
       <input type="text" id="lm-left" placeholder="탈단일 (예: 2025-12)" style="width:140px">
       <input type="text" id="lm-reason" placeholder="탈단 사유 (선택)" style="flex:1;min-width:140px">
-      <button class="btn" onclick="addLeftForm()">탈단 단원 직접 등록</button>
+      <button class="btn" onclick="addLeftForm()"><span class="w-lt">탈단 단원</span> 직접 등록</button>
     </div>
     <div style="overflow-x:auto">
     <table>
@@ -685,7 +686,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <tbody id="lm-body"></tbody>
     </table>
     </div>
-    <p class="hint no-print">탈단 단원은 출석부와 회비 명단에서 빠지지만 <b>지난 출석 기록과 회비·후원금 입금은 그 이름으로 계속 집계</b>되고, 해당 연도 표에 '(탈단)'으로 표시됩니다. <b>복귀</b>를 누르면 다시 명부로 옮겨집니다. 명부 '엑셀 내보내기'에 탈단 단원 시트도 함께 들어갑니다.</p>
+    <p class="hint no-print"><span class="w-lt">탈단 단원</span>은 출석부와 회비 명단에서 빠지지만 <b>지난 출석 기록과 회비·후원금 입금은 그 이름으로 계속 집계</b>되고, 해당 연도 표에 '(탈단)'으로 표시됩니다. <b>복귀</b>를 누르면 다시 명부로 옮겨집니다. 명부 '엑셀 내보내기'에 <span class="w-lt">탈단 단원</span> 시트도 함께 들어갑니다.</p>
   </div>
 </section>
 
@@ -726,7 +727,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <h2>📊 연도별 출석률 통계</h2>
     <p class="hint" style="margin:0 0 10px">○출석·✕불참으로 기록된 칸만 셉니다(빈칸은 제외). <span id="att-stats-what">월례 회의와 부활·성탄 행사를 모두 포함합니다.</span></p>
     <div class="att-wrap"><table id="att-stats-year"></table></div>
-    <h3 style="font-size:15px;color:var(--wine);margin:16px 0 8px">단원별 연도별 출석률</h3>
+    <h3 style="font-size:15px;color:var(--wine);margin:16px 0 8px"><span class="w-mem">단원</span>별 연도별 출석률</h3>
     <div class="att-wrap"><table id="att-stats-member"></table></div>
   </div>
 </section>
@@ -817,7 +818,7 @@ let S = {
   events: {},        // 일정 달력: { id: {date,start,end,group,title,place,memo,gid,dirty,...} } — 아래 '일정 달력' 참고
   evDel: {},         // 구글에서도 지워야 할 일정 id
   gcal: {},          // 구글 캘린더 동기화 설정 { clientId, calId }
-  units: {},         // units.liturgy.serveStats: 전례단 봉사통계, .reading: 이달의 독서, .regular: 정기 일정. 나머지는 같은 형식의 다른 단체(9-2구역·천사회 등): { 키: {meetings, suggestions, finance, members, leftMembers, attendance, roster, eventDates…} }
+  units: {},         // units.liturgy.serveStats: 전례단 봉사통계, .reading: 이달의 독서, .regular: 정기 일정. 나머지는 같은 형식의 다른 단체(9-2구역·천사회·촬영팀 등): { 키: {meetings, suggestions, finance, members, leftMembers, attendance, roster, eventDates…} }
   advances: [],      // 선지출(단원이 먼저 낸 돈): [{ id, date, who, desc, amt, paid:'' 또는 지급일 }]
   schedLearn: {},    // 전례표 이름 읽기에서 배운 것: { fix:{'잘못읽은이름>바른이름':횟수}, names:[명부에 없어 직접 쓴 이름] }
   scheds: {}         // 전례표: 시간표 작성기에서 가져온 사본 { "YYYY-MM": {days:{날짜:[슬롯]}, src, toolSavedAt, importedAt} }
@@ -1016,12 +1017,16 @@ const UNITS = {
              tabs:['meeting','reading','suggest','finance','member','attend','stats'], events:true },
   men:     { label:'남성총구역', meetTitle:'정기회의', memberWord:'단원', place:'',
              tabs:['meeting','finance','member','attend'], events:false, panel:'men' },
-  gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', place:'',
+  gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', leftTitle:'빠진 구역원', place:'',
              tabs:['meeting','suggest','member','attend'], events:false },
   angel:   { label:'천사회',  meetTitle:'회의',     memberWord:'회원', leftWord:'탈퇴', place:'',
-             tabs:['meeting','suggest','finance'], events:false }
+             tabs:['meeting','suggest','finance'], events:false },
+  film:    { label:'촬영팀',  meetTitle:'회의',     memberWord:'팀원', place:'',
+             tabs:['meeting','suggest','member','attend'], events:false }
 };
 const leftWord = () => UNIT().leftWord || '탈단';
+const memWord = () => UNIT().memberWord;                                  // 단원·구역원·팀원 …
+const leftTitle = () => UNIT().leftTitle || leftWord()+' '+memWord();     // 그만둔 사람 목록의 이름
 // 명부 메뉴가 없는 단체(천사회)는 회비관리 화면에서 회비 낼 사람의 이름을 바로 넣고 뺀다 (roster / leftMembers 에 저장)
 const duesOwnNames = () => !UNIT().tabs.includes('member');
 let curUnit = 'liturgy';
@@ -1051,7 +1056,7 @@ function applyUnitUI(){
   const set = (id, t) => { const el = document.getElementById(id); if(el) el.textContent = t; };
   set('mb-add-title', '👤 ' + u.memberWord + ' 등록');
   set('mb-title', '📇 ' + (lit ? '전례단원' : u.label + ' ' + u.memberWord) + ' 명부');
-  set('lm-title', '🚪 ' + (u.memberWord === '단원' ? '탈단 단원' : '빠진 ' + u.memberWord));
+  set('lm-title', '🚪 ' + leftTitle());
   const dayText = regRuleText(regRule(curUnit, ymNow()));
   set('att-day-hint', dayText ? '각 달의 ' + dayText + '이 회의일입니다.' : '달마다 ' + u.label + ' ' + u.meetTitle + ' 출석을 표시합니다.');
   set('att-title', '🗓 ' + u.label + ' 출석부');
@@ -1068,6 +1073,7 @@ function applyUnitUI(){
   show('#dues-names', duesOwnNames());
   document.querySelectorAll('.w-mem').forEach(e=>{ e.textContent = u.memberWord; });
   document.querySelectorAll('.w-left').forEach(e=>{ e.textContent = leftWord(); });
+  document.querySelectorAll('.w-lt').forEach(e=>{ e.textContent = leftTitle(); });
   set('dn-status', '');
   ['fin-status','finx-status','mb-status','att-status'].forEach(id=>set(id, ''));   // 앞 단체에서 나온 안내 지우기
 }
@@ -1091,7 +1097,7 @@ function showTab(id){
 function showCat(cat){
   curCat = cat;
   document.querySelectorAll('#cat-nav button').forEach(b=>b.classList.toggle('on', b.dataset.cat===cat));
-  const lit = !!UNITS[cat];   // 전례단·남성총구역·9-2구역·천사회: 아래에 작은 탭(회의내용·회비관리…)
+  const lit = !!UNITS[cat];   // 전례단·남성총구역·9-2구역·천사회·촬영팀: 아래에 작은 탭(회의내용·회비관리…)
   if(lit && cat !== curUnit){ curUnit = cat; applyUnitUI(); renderUnit(); }
   else if(lit) applyUnitUI();
   document.getElementById('main-nav').style.display = lit ? 'flex' : 'none';
@@ -3632,8 +3638,8 @@ function removeMemberEverywhere(name){
   if(U().roster.includes(name)) parts.push('출석부 명단');
   const attYears = Object.keys(U().attendance).filter(y=>U().attendance[y] && U().attendance[y][name]);
   if(attYears.length) parts.push('출석 기록('+attYears.sort().join(', ')+')');
-  if(!parts.length){ alert(name+' 단원을 찾지 못했습니다.'); return false; }
-  const msg = name+' 단원을 삭제할까요?'
+  if(!parts.length){ alert(name+' '+memWord()+'을 찾지 못했습니다.'); return false; }
+  const msg = name+' '+memWord()+'을 삭제할까요?'
     + '\n\n삭제 대상: '+parts.join(' / ')
     + '\n되돌릴 수 없습니다.';
   if(!confirm(msg)) return false;
@@ -3682,7 +3688,7 @@ function renderMembers(){
   tb.innerHTML = order.map(i=>{
     const m = U().members[i];
     return `<tr>${cell(i,'name',m.name)}${cell(i,'bapt',m.bapt)}${cell(i,'feast',m.feast)}${cell(i,'phone',m.phone)}${cell(i,'duty',m.duty)}${cell(i,'joined',m.joined)}${cell(i,'addr',m.addr)}${cell(i,'note',m.note)}
-    <td class="c no-print" style="white-space:nowrap"><button class="btn btn-sm" onclick="leaveMember(${i})" title="탈단 단원으로 옮기기 (기록 유지)">탈단</button>
+    <td class="c no-print" style="white-space:nowrap"><button class="btn btn-sm" onclick="leaveMember(${i})" title="${leftTitle()}으로 옮기기 (기록 유지)">탈단</button>
       <button class="btn btn-sm btn-danger" onclick="delMember(${i})" title="완전히 삭제 (출석 기록도 삭제)">✕</button></td></tr>`;
   }).join('');
 }
@@ -3694,8 +3700,8 @@ function leftOf(name, src){ return ((src || U()).leftMembers||[]).find(m=>m.name
 function leftYear(m){ const y = String(m && m.left || '').match(/(19|20)\d\d/); return y ? Number(y[0]) : null; }
 function leaveMember(i){
   const m = U().members[i]; if(!m) return;
-  if(leftOf(m.name)){ alert('탈단 단원 목록에 같은 이름이 이미 있습니다: '+m.name+'\n탈단 단원 목록의 이름을 바꾸거나 지운 뒤 다시 해 주세요.'); return; }
-  const left = prompt(m.name+' 단원을 탈단 단원으로 옮깁니다.\n(출석부·회비 명단에서 빠지고, 지난 기록은 남습니다)\n\n탈단일 (예: 2025-12-31 또는 2025-12)', fmtDate(new Date()));
+  if(leftOf(m.name)){ alert(leftTitle()+' 목록에 같은 이름이 이미 있습니다: '+m.name+'\n'+leftTitle()+' 목록의 이름을 바꾸거나 지운 뒤 다시 해 주세요.'); return; }
+  const left = prompt(m.name+' '+memWord()+'을 '+leftTitle()+'으로 옮깁니다.\n(출석부·회비 명단에서 빠지고, 지난 기록은 남습니다)\n\n탈단일 (예: 2025-12-31 또는 2025-12)', fmtDate(new Date()));
   if(left === null) return;
   const reason = prompt('탈단 사유 (선택, 비워 둬도 됩니다)', '');
   if(reason === null) return;
@@ -3707,7 +3713,7 @@ function leaveMember(i){
 function restoreLeft(j){
   const m = U().leftMembers[j]; if(!m) return;
   if(U().members.some(o=>o.name===m.name)){ alert('명부에 같은 이름이 이미 있습니다: '+m.name); return; }
-  if(!confirm(m.name+' 단원을 명부로 복귀시킬까요?')) return;
+  if(!confirm(m.name+' '+memWord()+'을 명부로 복귀시킬까요?')) return;
   const back = {}; ['name','bapt','feast','phone','duty','joined','addr','note'].forEach(k=>back[k] = m[k]||'');
   U().members.push(back);
   if(!U().roster.includes(m.name)) U().roster.push(m.name);
@@ -3716,7 +3722,7 @@ function restoreLeft(j){
 }
 function delLeft(j){
   const m = U().leftMembers[j]; if(!m) return;
-  if(!confirm(m.name+' 님을 탈단 단원 목록에서 지울까요?\n\n지난 출석 기록은 남지만, 회비 표에서 이 이름으로 입금을 맞추지 못하게 됩니다.')) return;
+  if(!confirm(m.name+' 님을 '+leftTitle()+' 목록에서 지울까요?\n\n지난 출석 기록은 남지만, 회비 표에서 이 이름으로 입금을 맞추지 못하게 됩니다.')) return;
   U().leftMembers.splice(j, 1);
   persist(); renderMembers(); renderAttend(); renderDues(); renderFinFoot();
 }
@@ -3737,7 +3743,7 @@ function addLeftForm(){
   const g = id => document.getElementById(id);
   const name = g('lm-name').value.trim();
   if(!name){ alert('이름을 입력하세요'); return; }
-  if(leftOf(name)){ alert('탈단 단원 목록에 이미 있는 이름입니다'); return; }
+  if(leftOf(name)){ alert(leftTitle()+' 목록에 이미 있는 이름입니다'); return; }
   if(U().members.some(m=>m.name===name)){ alert(name+' 님은 지금 명부에 있습니다. 명부에서 그 줄의 [탈단] 버튼을 눌러 주세요.'); return; }
   U().leftMembers.push({ name, bapt:g('lm-bapt').value.trim(), feast:'', phone:'', duty:'', joined:g('lm-joined').value.trim(),
     addr:'', note:'', left:g('lm-left').value.trim(), reason:g('lm-reason').value.trim() });
@@ -3749,7 +3755,7 @@ function renderLeft(){
   const tb = document.getElementById('lm-body'); if(!tb) return;
   const L = U().leftMembers || [];
   document.getElementById('lm-count').textContent = L.length+'명';
-  if(!L.length){ tb.innerHTML = '<tr><td colspan="11" class="empty">탈단 단원이 없습니다. 명부에서 [탈단]을 누르거나 위에서 직접 등록하세요.</td></tr>'; return; }
+  if(!L.length){ tb.innerHTML = '<tr><td colspan="11" class="empty">'+leftTitle()+'이 없습니다. 명부에서 [탈단]을 누르거나 위에서 직접 등록하세요.</td></tr>'; return; }
   const cell = (j,k,v) => `<td contenteditable onblur="updLeft(${j},'${k}',this)">${esc(v)}</td>`;
   const order = L.map((m,j)=>j).sort((a,b)=>{   // 최근 탈단 순, 같으면 이름순
     const la = String(L[a].left||''), lb = String(L[b].left||'');
@@ -3829,7 +3835,7 @@ function exportMembersExcel(){
     const ws2 = XLSX.utils.aoa_to_sheet([['이름','세례명','축일','전화번호','담당','입단일','탈단일','탈단 사유','집주소','기타'],
       ...L.map(m=>[m.name,m.bapt,m.feast,m.phone,m.duty,m.joined,m.left,m.reason,m.addr,m.note])]);
     ws2['!cols'] = [{wch:10},{wch:12},{wch:10},{wch:15},{wch:14},{wch:12},{wch:12},{wch:20},{wch:30},{wch:14}];
-    XLSX.utils.book_append_sheet(wb, ws2, '탈단 단원');
+    XLSX.utils.book_append_sheet(wb, ws2, leftTitle());
   }
   XLSX.writeFile(wb, mbName.replace(/\s+/g,'_')+'_명부.xlsx');
 }
@@ -3895,7 +3901,7 @@ function addRosterName(){
   const n = el.value.trim(); if(!n) return;
   if(U().roster.includes(n)){ alert('이미 있는 이름입니다'); return; }
   if(leftOf(n)){
-    alert(n+' 님은 탈단 단원 목록에 있습니다. 단원관리 탭의 탈단 단원 목록에서 [복귀]를 눌러 주세요.');
+    alert(n+' 님은 '+leftTitle()+' 목록에 있습니다. '+memWord()+' 관리 탭의 '+leftTitle()+' 목록에서 [복귀]를 눌러 주세요.');
     return;
   }
   U().roster.push(n);
@@ -4143,7 +4149,7 @@ const GROUP_KEYS = Object.keys(GROUPS);
    n: 1~4 = 첫째~넷째, 5 = 마지막, 0 = 정해진 날 없음 / dow: 0(일)~6(토) / when: 시각 대신 쓰는 말(저녁미사 후)
    달력·회의록 기본 날짜·출석부 머리글·'다음 회의'·봉사상이 모두 regInfo/regShown 을 쓴다. */
 const REG_BASE = {
-  liturgy:{n:4, dow:2, when:'저녁미사 후'}, pastoral:{n:1, dow:2}, men:{n:1, dow:0}, gu92:{n:0, dow:0}, angel:{n:0, dow:0}
+  liturgy:{n:4, dow:2, when:'저녁미사 후'}, pastoral:{n:1, dow:2}, men:{n:1, dow:0}, gu92:{n:0, dow:0}, angel:{n:0, dow:0}, film:{n:0, dow:0}
 };
 const REG_KEYS = Object.keys(REG_BASE);
 const REG_N = ['정해진 날 없음','첫째','둘째','셋째','넷째','마지막'], REG_DOW = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
@@ -4776,6 +4782,7 @@ const CAL_GROUPS = {
   men:      { label:'남성총구역', color:'#2F855A' },
   gu92:     { label:'9-2구역',   color:'#6B46C1' },
   angel:    { label:'천사회',     color:'#C05299' },
+  film:     { label:'촬영팀',     color:'#0E7C8B' },
   etc:      { label:'기타',       color:'#B7791F' }
 };
 const CAL_TZ = 'Asia/Seoul';
