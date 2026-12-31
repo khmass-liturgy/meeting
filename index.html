@@ -686,7 +686,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <tbody id="lm-body"></tbody>
     </table>
     </div>
-    <p class="hint no-print"><span class="w-lt">탈단 단원</span>은 출석부와 회비 명단에서 빠지지만 <b>지난 출석 기록과 회비·후원금 입금은 그 이름으로 계속 집계</b>되고, 해당 연도 표에 '(탈단)'으로 표시됩니다. <b>복귀</b>를 누르면 다시 명부로 옮겨집니다. 명부 '엑셀 내보내기'에 <span class="w-lt">탈단 단원</span> 시트도 함께 들어갑니다.</p>
+    <p class="hint no-print"><span class="w-lt">탈단 단원</span>은 출석부<span class="w-fin">와 회비</span> 명단에서 빠지지만 <b>지난 출석 기록<span class="w-fin">과 회비·후원금 입금</span>은 그 이름으로 계속 집계</b>되고, 해당 연도 표에 '(탈단)'으로 표시됩니다. <b>복귀</b>를 누르면 다시 명부로 옮겨집니다. 명부 '엑셀 내보내기'에 <span class="w-lt">탈단 단원</span> 시트도 함께 들어갑니다.</p>
   </div>
 </section>
 
@@ -1025,6 +1025,7 @@ const UNITS = {
              tabs:['meeting','suggest','member','attend'], events:false }
 };
 const leftWord = () => UNIT().leftWord || '탈단';
+const hasFin = () => UNIT().tabs.includes('finance');                      // 회비관리가 있는 단체인지 (없으면 안내 글에서 회비를 뺀다)
 const memWord = () => UNIT().memberWord;                                  // 단원·구역원·팀원 …
 const leftTitle = () => UNIT().leftTitle || leftWord()+' '+memWord();     // 그만둔 사람 목록의 이름
 // 명부 메뉴가 없는 단체(천사회)는 회비관리 화면에서 회비 낼 사람의 이름을 바로 넣고 뺀다 (roster / leftMembers 에 저장)
@@ -1071,6 +1072,7 @@ function applyUnitUI(){
   show('[onclick="fetchRoster()"], #att-git-hint, #dues-fixed', lit);
   show('#dues-set', !lit);
   show('#dues-names', duesOwnNames());
+  show('.w-fin', hasFin());
   document.querySelectorAll('.w-mem').forEach(e=>{ e.textContent = u.memberWord; });
   document.querySelectorAll('.w-left').forEach(e=>{ e.textContent = leftWord(); });
   document.querySelectorAll('.w-lt').forEach(e=>{ e.textContent = leftTitle(); });
@@ -3701,7 +3703,7 @@ function leftYear(m){ const y = String(m && m.left || '').match(/(19|20)\d\d/); 
 function leaveMember(i){
   const m = U().members[i]; if(!m) return;
   if(leftOf(m.name)){ alert(leftTitle()+' 목록에 같은 이름이 이미 있습니다: '+m.name+'\n'+leftTitle()+' 목록의 이름을 바꾸거나 지운 뒤 다시 해 주세요.'); return; }
-  const left = prompt(m.name+' '+memWord()+'을 '+leftTitle()+'으로 옮깁니다.\n(출석부·회비 명단에서 빠지고, 지난 기록은 남습니다)\n\n탈단일 (예: 2025-12-31 또는 2025-12)', fmtDate(new Date()));
+  const left = prompt(m.name+' '+memWord()+'을 '+leftTitle()+'으로 옮깁니다.\n(출석부'+(hasFin()?'·회비':'')+' 명단에서 빠지고, 지난 기록은 남습니다)\n\n탈단일 (예: 2025-12-31 또는 2025-12)', fmtDate(new Date()));
   if(left === null) return;
   const reason = prompt('탈단 사유 (선택, 비워 둬도 됩니다)', '');
   if(reason === null) return;
@@ -3722,7 +3724,7 @@ function restoreLeft(j){
 }
 function delLeft(j){
   const m = U().leftMembers[j]; if(!m) return;
-  if(!confirm(m.name+' 님을 '+leftTitle()+' 목록에서 지울까요?\n\n지난 출석 기록은 남지만, 회비 표에서 이 이름으로 입금을 맞추지 못하게 됩니다.')) return;
+  if(!confirm(m.name+' 님을 '+leftTitle()+' 목록에서 지울까요?\n\n지난 출석 기록은 남'+(hasFin()?'지만, 회비 표에서 이 이름으로 입금을 맞추지 못하게 됩니다.':'습니다.'))) return;
   U().leftMembers.splice(j, 1);
   persist(); renderMembers(); renderAttend(); renderDues(); renderFinFoot();
 }
