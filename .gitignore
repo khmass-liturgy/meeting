@@ -7,3 +7,82 @@ client_secret_*.json
 
 # graphify 로컬 분석 캐시 (저장소에 올리지 않음)
 graphify-out/
+
+# ── 자료 파일은 공개 저장소에 올리지 않음 ──
+# 작업이 끝나면 폴더의 새 파일이 모두 자동으로 올라가므로, 명부·회비·회의 자료·사진이 섞이지 않게 막는다.
+# 사이트에 꼭 필요한 파일이면 아래 '예외'에 한 줄을 더한다 (예: !/new-icon.png).
+
+# 엑셀·한글·워드·파워포인트·PDF·글
+*.xls
+*.xlsx
+*.xlsm
+*.xlsb
+*.csv
+*.tsv
+*.ods
+*.hwp
+*.hwpx
+*.hwt
+*.doc
+*.docx
+*.odt
+*.rtf
+*.ppt
+*.pptx
+*.pdf
+*.txt
+
+# 사진·동영상·녹음
+*.jpg
+*.jpeg
+*.jfif
+*.png
+*.gif
+*.bmp
+*.webp
+*.heic
+*.heif
+*.avif
+*.tif
+*.tiff
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.mts
+*.m2ts
+*.m4v
+*.3gp
+*.mp3
+*.m4a
+*.wav
+*.aac
+*.ogg
+*.amr
+
+# 압축·백업·데이터
+*.zip
+*.7z
+*.rar
+*.egg
+*.alz
+*.bak
+*.db
+*.sqlite
+*.json
+
+# 비밀값
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 예외: 사이트가 쓰는 파일
+!/apple-touch-icon.png
+!/favicon-32.png
+!/icon-192.png
+!/data/lectionary.json
+!/ocr/korean_dict.txt
