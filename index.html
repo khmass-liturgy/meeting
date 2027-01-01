@@ -133,6 +133,7 @@ header.no-subnav{padding-bottom:16px}
 .btn-p:hover{background:var(--wine-d)}
 .btn-sm{padding:4px 9px;font-size:12.5px}
 .btn-danger{color:var(--bad);border-color:#e4c4bb}
+.pill:empty{display:none}
 .pill{font-size:12px;padding:3px 10px;border-radius:20px;background:#F3EBDD;color:#7a6a4d}
 .hint{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:8px}
 .status{font-size:13px;margin-left:6px}
@@ -218,7 +219,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   .meet-item.editing>:not(h3):not(.card):not(.mf-keep){display:none}
   .meet-item.editing>.mf-keep{order:2}
   .meet-item.editing>.card{border:0;padding:0;margin:4px 0 0;box-shadow:none;background:none}
-  .meet-item.editing>.card>h2,.meet-item.editing input[type=month]{display:none}
+  .meet-item.editing>.card>h2,.meet-item.editing>h3 .mt-d{display:none}
   .meet-item.editing .rte{height:auto;min-height:220px;resize:none;overflow:visible}
   .meet-item.editing .mf-save{position:sticky;bottom:0;z-index:4;background:#fff;padding:8px 0;border-top:1px solid var(--line)}
 }
@@ -497,9 +498,9 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   <div class="card no-print">
     <h2>📝 회의록 작성 <span class="pill" id="meet-badge"></span></h2>
     <div class="row" style="margin-bottom:8px">
-      <input type="month" id="meet-ym">
+      <input type="hidden" id="meet-ym">
       <input type="date" id="meet-date" title="회의 날짜">
-      <input type="text" id="meet-place" value="마테오방" style="width:110px" title="장소">
+      <input type="text" id="meet-place" value="마테오방" placeholder="장소" style="width:110px" title="장소">
       <input type="number" id="meet-count" placeholder="참석 인원" style="width:100px" min="0">
     </div>
     <div class="rte-mount" data-id="meet-content" data-ph="회의 내용을 입력하세요.&#10;예)&#10;1. 2월 시간표 확정&#10;2. 성모신심 미사 봉사자 배정&#10;3. ..."></div>
@@ -514,7 +515,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
         <input type="file" id="meet-photo" accept="image/*" multiple style="max-width:260px">
         <span class="status" id="meet-photo-status"></span>
       </div>
-      <div class="hint" style="margin:4px 0 8px">선택한 월의 회의록에 붙습니다 (한 번에 여러 장 가능, 월 최대 20장). 사진은 자동으로 줄여서 저장하고, 누르면 크게 보입니다.</div>
+      <div class="hint" style="margin:4px 0 8px">위 날짜의 달 회의록에 붙습니다 (한 번에 여러 장 가능, 월 최대 20장). 사진은 자동으로 줄여서 저장하고, 누르면 크게 보입니다.</div>
       <div id="meet-photos" class="ph-strip"></div>
     </div>
     <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
@@ -523,7 +524,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
         <input type="file" id="meet-file" accept=".xlsx,.xls,.xlsm,.csv,.hwp,.hwpx" multiple style="max-width:260px">
         <span class="status" id="meet-file-status"></span>
       </div>
-      <div class="hint" style="margin:4px 0 8px">선택한 월의 회의록에 붙습니다. 엑셀(xlsx·xls·xlsm)·csv 전례표와 한글(hwp·hwpx) 파일, 한 파일 7MB까지 올릴 수 있습니다.
+      <div class="hint" style="margin:4px 0 8px">위 날짜의 달 회의록에 붙습니다. 엑셀(xlsx·xls·xlsm)·csv 전례표와 한글(hwp·hwpx) 파일, 한 파일 7MB까지 올릴 수 있습니다.
         <b>한글 파일</b>은 올리면 글 내용을 이 달 회의록에도 넣어 저장합니다(이미 글이 있으면 바꿀지·이어 붙일지 묻습니다). 전에 올린 한글 파일은 옆의 <b>[📝 회의록에 넣기]</b>로 넣을 수 있습니다.</div>
       <div id="meet-files"></div>
     </div>
@@ -1126,6 +1127,7 @@ function renderUnit(){
   renderSuggest(); renderMembers(); renderAttend(); renderFinance(); renderDues();
   if(UNIT().panel || meetUnit === curUnit) return;   // 공용 회의록 화면은 그대로 (쓰던 글을 지우지 않는다)
   mfHome('liturgy');
+  document.getElementById('meet-ym').value = ymNow();
   meetUnit = curUnit; schedSelName = '';
   renderMeetings(); loadMeetingForm();
   if(curUnit === 'liturgy') renderSched();
@@ -1181,8 +1183,10 @@ function showCat(cat){
    scope: 'liturgy'(공용 회의록 화면 #tab-meeting) 또는 단체 키(pastoral / men).
    [수정]을 누르면 위에 있던 작성칸 카드를 그 회의록 자리로 옮기고 글을 채운다. 칸이 하나뿐이라
    저장·사진·자료 첨부는 새로 쓸 때와 같은 코드를 쓴다. 저장하거나 취소하면 제자리로 돌아간다.
-   mfEdit[scope] = {ym 고치는 달, back 위 작성칸에 열려 있던 달, home 작성칸이 있던 자리의 안내 줄}
-   mfBase[scope] = 마지막으로 불러오거나 저장한 상태. 지금 칸과 다르면 '저장하지 않은 내용'이 있는 것이다. */
+   mfEdit[scope] = {ym 고치는 달, back 마친 뒤 위 작성칸에 열 달(이번 달), home 작성칸이 있던 자리의 안내 줄}
+   mfBase[scope] = 마지막으로 불러오거나 저장한 상태. 지금 칸과 다르면 '저장하지 않은 내용'이 있는 것이다.
+   화면에 보이는 날짜 칸은 하나다. 회의록은 달마다 하나씩 저장되고, 그 달(숨은 칸 {scope}-ym)은 날짜에서 정해진다 (mfDateGo).
+   정기 일정을 다른 달로 옮긴 회의(1월분을 2월 2일에)는 저장된 달을 그대로 쓴다. */
 const mfEdit = {}, mfBase = {};
 const mfScopes = () => ['liturgy', ...GROUP_KEYS];
 const mfEl = (scope, f) => document.getElementById((scope==='liturgy' ? 'meet' : scope)+'-'+f);
@@ -1190,18 +1194,98 @@ const mfCard = scope => mfEl(scope, 'content').closest('.card');
 const mfItem = (scope, ym) => [...prtListBox(scope).querySelectorAll('.meet-item')].find(d=>d.dataset.ym===ym);
 const mfName = scope => scope==='liturgy' ? MUNIT().label : GROUPS[scope].label;
 const mfLoad = scope => scope==='liturgy' ? loadMeetingForm() : loadGroupForm(scope);
-const mfSnap = scope => JSON.stringify(['date','place','count'].map(f=>mfEl(scope, f).value).concat(rteGet(mfEl(scope, 'content').id).html));
+const mfSnap = scope => JSON.stringify(['place','count'].map(f=>mfEl(scope, f).value).concat(rteGet(mfEl(scope, 'content').id).html));
 function mfRecText(scope, ym){ const r = (scope==='liturgy' ? MU() : grp(scope)).meetings[ym] || {}; return JSON.stringify(['date','place','count','content','html'].map(f=>r[f] || '')); }
-function mfMark(scope){ const ym = mfEl(scope, 'ym').value; mfBase[scope] = { ym, snap:mfSnap(scope), rec:mfRecText(scope, ym) }; }
-function mfDirty(scope){ const b = mfBase[scope]; return !!b && b.snap !== mfSnap(scope); }
+const mfRecs = scope => (scope==='liturgy' ? MU() : grp(scope)).meetings;
+function mfHas(scope, ym){ const r = mfRecs(scope)[ym]; return !!r && !!(r.html || String(r.content || '').trim()); }   // 글이 있는 회의록인지 (사진만 올린 달은 아직 안 쓴 것)
+function mfMark(scope){
+  const ym = mfEl(scope, 'ym').value;
+  mfBase[scope] = { ym, date:mfEl(scope, 'date').value, snap:mfSnap(scope), rec:mfRecText(scope, ym) };
+  mfEl(scope, 'badge').textContent = regBadge(scope==='liturgy' ? meetUnit : scope, ym);
+}
+const mfTyped = scope => !!mfBase[scope] && mfBase[scope].snap !== mfSnap(scope);
+function mfDirty(scope){ const b = mfBase[scope]; return mfTyped(scope) || (!!b && !!mfRecs(scope)[b.ym] && b.date !== mfEl(scope, 'date').value); }
+// 작성칸에 처음 들어갈 날짜·장소: 정해진 회의 날이 없는 단체는 오늘
+function mfForm(k, ym){ const f = regForm(k, ym); if(!f.date && !regRecs(k)[ym] && ym===ymNow()) f.date = fmtDate(new Date()); return f; }
+// 지금 작성칸의 달. 날짜를 비워 두었으면 '' (이미 있는 회의록을 고칠 때는 그 달)
+function mfYm(scope){ const ym = mfEl(scope, 'ym').value; return mfEl(scope, 'date').value || mfRecs(scope)[ym] ? ym : ''; }
 function mfLeave(scope){   // 저장하지 않은 내용이 있으면 버려도 되는지 묻는다
   return !mfDirty(scope) || confirm(mfName(scope)+' '+ymTx(mfBase[scope].ym)+' 회의록에 저장하지 않은 내용이 있습니다.\n\n[확인] 저장하지 않고 버리기\n[취소] 돌아가서 마저 쓰기');
 }
-function mfMonth(scope){   // 작성칸의 월을 바꿀 때
-  if(mfLeave(scope)) mfLoad(scope); else mfEl(scope, 'ym').value = mfBase[scope].ym;
+/* 위 작성칸에서 날짜를 고른 뒤: 다른 달이면 그 달 회의록으로 바꾼다.
+   이미 쓴 달이면 그 글을 불러오고, 새로 쓰던 글은 날짜만 바뀐 것이므로 그대로 들고 간다.
+   그 자리에서 고치는 중(mfEdit)이면 아무것도 하지 않고, 저장할 때 달을 옮긴다 (mfMove). */
+function mfDateGo(scope){
+  const el = mfEl(scope, 'date'), d = el.value, b = mfBase[scope], to = d.slice(0, 7);
+  if(mfEdit[scope] || !b || !(d >= '2000')) return;
+  if(to===b.ym || to===b.date.slice(0, 7)){ b.pick = d; return; }
+  const typed = mfTyped(scope), had = mfHas(scope, b.ym), has = mfHas(scope, to), keep = typed && !had && !has;
+  if(typed && !keep && !confirm(mfName(scope)+' '+ymTx(b.ym)+' 회의록에 저장하지 않은 내용이 있습니다.\n\n[확인] 버리고 '+ymTx(to)+(has ? ' 회의록 불러오기' : ' 회의록 새로 쓰기')+'\n[취소] 날짜를 되돌리고 마저 쓰기')){ el.value = b.pick || b.date; return; }
+  const now = keep && ['place','count'].map(f=>mfEl(scope, f).value), html = mfEl(scope, 'content').innerHTML;
+  mfEl(scope, 'ym').value = to;
+  mfLoad(scope);
+  if(!has){ el.value = d; mfMark(scope); mfBase[scope].pick = d; }
+  if(keep){ ['place','count'].forEach((f,i)=>{ mfEl(scope, f).value = now[i]; }); mfEl(scope, 'content').innerHTML = html; }
+  grpMsg(mfEl(scope, 'status').id, has ? '📄 이미 저장된 '+ymTx(to)+' 회의록을 불러왔습니다' : had ? '✏️ '+ymTx(to)+' 회의록을 새로 씁니다' : '', has ? 'ok' : 'info');
+}
+function mfDateBind(scope){
+  // 자판으로 칠 때는 한 글자마다 날짜가 바뀌므로 칸을 나갈 때, 달력에서 고르면 바로
+  const el = mfEl(scope, 'date'); let typing = false;
+  el.addEventListener('keydown', ()=>{ typing = true; });
+  el.addEventListener('pointerdown', ()=>{ typing = false; });
+  el.addEventListener('change', ()=>{ if(!typing) mfDateGo(scope); });
+  el.addEventListener('blur', ()=>{ typing = false; mfDateGo(scope); });
+}
+// 회의록을 다른 달로 옮긴다 (그 자리에서 고치며 날짜를 다른 달로 바꿨을 때). 사진·자료도 함께 간다
+function mfMove(scope, from, to, rec){
+  const recs = mfRecs(scope), arr = v => Array.isArray(v) ? v.filter(Boolean) : Object.values(v || {});
+  if(scope==='liturgy'){
+    const old = recs[to] || {}, ph = arr(rec.photos), stay = ph.filter(p=>p.kind==='sched');   // 전례표 그림은 그 달의 것이라 남긴다
+    const photos = arr(old.photos).concat(ph.filter(p=>p.kind!=='sched')), files = arr(old.files).concat(arr(rec.files));
+    delete rec.photos; delete rec.files;
+    if(photos.length) rec.photos = photos;
+    if(files.length) rec.files = files;
+    delete recs[from];
+    if(stay.length) recs[from] = Object.assign(blankMeetRec(from), { photos:stay });
+  } else {
+    [grp(scope).photos, grp(scope).files].forEach(o=>{ const all = arr(o[to]).concat(arr(o[from])); delete o[from]; if(all.length) o[to] = all; });
+    delete recs[from];
+  }
+  recs[to] = rec;
+}
+// 작성칸의 회의록(rec)을 저장한다. 저장하지 않고 돌아가야 하면 false
+function mfSave(scope, ym, rec){
+  const b = mfBase[scope], to = String(rec.date).slice(0, 7), cur = mfEdit[scope];
+  if(cur && to && to!==ym && to!==b.date.slice(0, 7)){
+    if(mfHas(scope, to)){ alert(ymTx(to)+' 회의록이 이미 있습니다.\n회의록은 한 달에 하나씩 저장되므로 날짜를 다시 확인해 주세요.'); return false; }
+    if(!confirm('날짜가 '+ymTx(to)+'로 바뀌었습니다.\n이 회의록을 '+ymTx(to)+' 회의록으로 옮길까요? (사진·자료도 함께 옮깁니다)')) return false;
+    mfMove(scope, ym, to, rec);
+    cur.ym = to;
+  } else mfRecs(scope)[ym] = rec;
+  persist();
+  if(cur){ mfClose(scope, true); return false; }
+  mfMark(scope);
+  return true;
+}
+// 목록·Word 의 회의록 제목: 날짜는 여기 한 번만 적는다
+function mfTitle(ym, r, name, html){
+  const d = String((r && r.date) || ''), ok = /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const t = ok ? d.slice(0, 4)+'년 '+calLabel(d)+(d.slice(0, 7)!==ym ? ' ('+Number(ym.slice(5))+'월분)' : '') : ymTx(ym);
+  return html ? '<span class="mt-d">'+esc(t)+' </span>'+esc(name) : t+' '+name;
+}
+const mfMeta = r => [r.place, r.count ? '참석 '+r.count+'명' : ''].filter(Boolean).join(' · ');
+function mfAfterDel(scope, ym){   // 지운 달이 위 작성칸에 열려 있으면 지운 글이 남지 않게
+  if(mfDirty(scope)) return;
+  const el = mfEl(scope, 'ym'); if(el.value===ym && !mfEdit[scope]) el.value = ymNow();
+  mfLoad(scope);
 }
 function mfRefresh(scope){   // 자료를 새로 불러온 뒤. 쓰던 글이 있으면 지우지 않는다
-  if(!mfDirty(scope)){ mfLoad(scope); return; }
+  if(!mfDirty(scope)){
+    const b = mfBase[scope], pick = b && b.pick;
+    mfLoad(scope);
+    if(pick && !mfRecs(scope)[b.ym]){ mfEl(scope, 'date').value = pick; mfMark(scope); mfBase[scope].pick = pick; }   // 글은 아직이고 날짜만 골라 둔 것
+    return;
+  }
   if(scope==='liturgy') renderMeetPhotos(); else { renderGroupFiles(scope); renderGroupPhotos(scope); }
   if(mfRecText(scope, mfBase[scope].ym) !== mfBase[scope].rec) grpMsg(mfEl(scope, 'status').id, '⚠ 다른 기기에서 이 달 회의록이 바뀌었습니다. 저장하면 지금 쓴 글로 바뀝니다', 'bad');
 }
@@ -1209,7 +1293,7 @@ function mfOpen(scope, ym){
   const cur = mfEdit[scope], sel = mfEl(scope, 'ym'), same = sel.value===ym;
   if(cur && cur.ym===ym){ mfShow(scope); return; }
   if(!mfItem(scope, ym) || (!same && !mfLeave(scope))) return;
-  const back = cur ? cur.back : sel.value, keep = same && mfDirty(scope);   // 같은 달을 위에서 쓰던 중이면 그 글을 그대로 가져온다
+  const keep = same && mfDirty(scope);   // 같은 달을 위에서 쓰던 중이면 그 글을 그대로 가져온다
   mfHome(scope);
   sel.value = ym;
   if(!keep) mfLoad(scope);
@@ -1217,7 +1301,7 @@ function mfOpen(scope, ym){
   const card = mfCard(scope), item = mfItem(scope, ym), home = document.createElement('div');
   home.className = 'card no-print';
   home.innerHTML = `✏️ <b>${ymTx(ym)}</b> 회의록을 아래 목록에서 고치고 있습니다. <button type="button" class="btn btn-sm" onclick="mfShow('${scope}')">고치던 곳으로</button>`;
-  mfEdit[scope] = { ym, back, home };
+  mfEdit[scope] = { ym, back:ymNow(), home };
   card.before(home);
   item.classList.add('editing');
   item.appendChild(card);
@@ -1267,12 +1351,11 @@ function mfFill(scope, html){
 function loadMeetingForm(){
   const ym = document.getElementById('meet-ym').value;
   if(!ym) return;
-  const rec = MU().meetings[ym], fm = regForm(meetUnit, ym);
+  const rec = MU().meetings[ym], fm = mfForm(meetUnit, ym);
   document.getElementById('meet-date').value  = fm.date;
   document.getElementById('meet-place').value = fm.place;
   document.getElementById('meet-count').value = rec?.count ?? '';
   rteSet('meet-content', rec);
-  document.getElementById('meet-badge').textContent = regBadge(meetUnit, ym);
   renderMeetPhotos();
   mfMark('liturgy');
 }
@@ -1292,12 +1375,10 @@ function buildMeetRec(ym){
   return r;
 }
 function saveMeeting(){
-  const ym = document.getElementById('meet-ym').value;
-  if(!ym){ alert('회의 월을 선택하세요'); return; }
-  MU().meetings[ym] = buildMeetRec(ym);
-  persist();
-  if(mfEdit.liturgy){ mfClose('liturgy', true); return; }
-  mfMark('liturgy'); renderMeetings(); renderMeetPhotos();
+  const ym = mfYm('liturgy');
+  if(!ym){ alert('회의 날짜를 선택하세요'); return; }
+  if(!mfSave('liturgy', ym, buildMeetRec(ym))) return;
+  renderMeetings(); renderMeetPhotos();
   const st = document.getElementById('meet-status');
   st.textContent = '✅ 저장됨'; st.style.color='var(--ok)';
   setTimeout(()=>st.textContent='',2000);
@@ -1306,10 +1387,9 @@ function renderMeetings(){
   const keys = Object.keys(MU().meetings).sort().reverse();
   mfFill('liturgy', !keys.length ? '<div class="empty">저장된 회의록이 없습니다.</div>' : keys.map(ym=>{
     const r = MU().meetings[ym];
-    const [y,m] = ym.split('-');
     return `<div class="meet-item" data-ym="${esc(ym)}">
-      <h3>${Number(y)}년 ${Number(m)}월 ${esc(MUNIT().label)} ${esc(MUNIT().meetTitle)}</h3>
-      <div class="meet-meta">${esc(r.date)} · ${esc(r.place)}${r.count?` · 참석 ${esc(r.count)}명`:''}
+      <h3>${mfTitle(ym, r, MUNIT().label+' '+MUNIT().meetTitle, true)}</h3>
+      <div class="meet-meta">${esc(mfMeta(r))}
         <button class="btn btn-sm no-print" onclick="editMeeting('${ym}')">수정</button>
         <button class="btn btn-sm btn-danger no-print" onclick="delMeeting('${ym}')">삭제</button></div>
       ${rteView(r)}
@@ -1482,10 +1562,9 @@ function meetDocxBlob(scope, list, title, pageEach){
   const G = scope==='liturgy' ? null : GROUPS[scope];
   const body = [ dxPara([dxRun(title, {b:true, sz:32, color:'6E1E2B'})], {after:240, jc:'center'}) ];
   list.forEach(([ym, r], i)=>{
-    const [y,m] = ym.split('-').map(Number);
-    const head = y+'년 '+m+'월 '+(G ? G.label+' 회의' : MUNIT().label+' '+MUNIT().meetTitle);
+    const head = mfTitle(ym, r, G ? G.label+' 회의' : MUNIT().label+' '+MUNIT().meetTitle);
     body.push(dxPara([dxRun(head, {b:true, sz:28, color:'6E1E2B'})], {pageBreak: pageEach && i>0, after:60}));
-    const meta = [r.date, r.place, r.count ? '참석 '+r.count+'명' : ''].filter(Boolean).join(' · ');
+    const meta = mfMeta(r);
     if(meta) body.push(dxPara([dxRun(meta, {color:'8A7F72', sz:19})], {after:120}));
     (r.html ? dxFromHtml(r.html) : dxFromText(r.content)).forEach(p=>body.push(p));
     const ph = photoList(scope, ym).length, fl = (scope==='liturgy' ? meetFiles(ym) : grpFiles(scope, ym)).length;
@@ -2592,7 +2671,7 @@ function delMeeting(ym){
     mf.forEach(f=>fbDB.ref(GRP_FILE_PATH+'/'+f.id).remove().catch(()=>{}));
   }
   delete MU().meetings[ym]; persist(); renderMeetings(); renderMeetPhotos();
-  if(!mfDirty('liturgy')) loadMeetingForm();   // 지운 달이 위 작성칸에 열려 있으면 지운 글이 남지 않게
+  mfAfterDel('liturgy', ym);
 }
 
 /* ── 회의록 사진 (전례단 · 사목평의회 · 남성총구역 공통) ──
@@ -2688,7 +2767,7 @@ async function photoResize(file, maxSide, q){
     return { blob:blob, w:w, h:h };
   }finally{ URL.revokeObjectURL(url); }
 }
-/* 사진 칸 id: 전례단은 meet-photo-status, 다른 단체는 {키}-photo-status / 회의 월은 meet-ym, {키}-ym */
+/* 사진 칸 id: 전례단은 meet-photo-status, 다른 단체는 {키}-photo-status / 회의 달은 meet-ym, {키}-ym (날짜에서 정해지는 숨은 칸) */
 function photoStatusId(scope){ return scope==='liturgy' ? 'meet-photo-status' : scope+'-photo-status'; }
 // opts (전례표 올리기용): ym 저장할 달, kind 사진 종류('sched'=전례표), st 상태 표시 칸, maxSide·q 변환 크기·화질
 async function uploadPhotos(scope, input, opts){
@@ -2697,8 +2776,8 @@ async function uploadPhotos(scope, input, opts){
   input.value = '';
   if(!files.length) return 0;
   const st = opts.st || photoStatusId(scope);
-  const ym = opts.ym || document.getElementById(scope==='liturgy' ? 'meet-ym' : scope+'-ym').value;
-  if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
+  const ym = opts.ym || mfYm(scope);
+  if(!ym){ alert('회의 날짜를 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
   let ok = 0; const fails = [];
   for(let i=0; i<files.length; i++){
@@ -2794,8 +2873,8 @@ async function uploadMeetFiles(input){
   input.value = '';   // 같은 파일을 다시 고를 수 있도록
   if(!files.length) return;
   const st = 'meet-file-status';
-  const ym = document.getElementById('meet-ym').value;
-  if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
+  const ym = mfYm('liturgy');
+  if(!ym){ alert('회의 날짜를 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
   if(!MU().meetings[ym]){ MU().meetings[ym] = buildMeetRec(ym); mfMark('liturgy'); }   // 아직 저장 전이면 지금 입력한 글과 함께 기록을 만든다
   let ok = 0; const fails = [], skipped = [], hwps = [];
@@ -4349,14 +4428,14 @@ function updateNextMeet(){
     return r.n ? regLabel(k)+' 매월 '+regRuleText(r)+(r.start || r.when ? ' '+(r.start || r.when) : '') : '';
   }).filter(Boolean).join(' · ');
 }
-/* 회의록 작성칸 위 배지: '1월 넷째 화요일: 2027-01-26' */
+/* 회의록 작성칸 제목 옆 표시. 날짜는 날짜 칸에 있으므로 여기 또 적지 않는다: '1월 넷째 화요일' */
 function regBadge(k, ym){
   const o = regInfo(k, ym), m = Number(ym.slice(5))+'월';
-  return o.off ? m+' 쉬는 달' : !o.date ? regTitle(k)+' — 날짜를 직접 입력하세요' : m+' '+(o.changed && o.date!==o.ruleDate ? '바뀐 회의일' : regRuleText(o.rule))+': '+o.date;
+  return regRecs(k)[ym] ? '저장된 회의록' : o.off ? m+' 쉬는 달' : !o.date ? '' : m+' '+(o.changed && o.date!==o.ruleDate ? '바뀐 회의일' : regRuleText(o.rule));
 }
 function regGroupHint(k, ym){
   const t = regRuleText(regRule(k, ym)), el = document.getElementById(k+'-rule-hint'); if(!el) return;
-  el.innerHTML = t ? `${esc(regLabel(k))} 정기회의는 <b>매월 ${t}</b>입니다. 월을 고르면 그 달의 회의 날짜가 자동으로 들어갑니다. 날이 바뀌면 [📅 일정]에서 고칠 수 있습니다.`
+  el.innerHTML = t ? `${esc(regLabel(k))} 정기회의는 <b>매월 ${t}</b>입니다. 회의 날짜가 자동으로 들어가며, 다른 날이면 고치면 됩니다. 정기 날이 바뀌면 [📅 일정]에서 고칠 수 있습니다.`
     : `정해진 회의 날이 없습니다. 날짜를 직접 입력하세요.`;
 }
 const regMonthTag = o => o.date && o.date.slice(0,7)!==o.ym ? ' ('+Number(o.ym.slice(5))+'월분)' : '';   // 다른 달로 옮긴 회의
@@ -4371,7 +4450,7 @@ function regSetOff(k, ym, memo){ regStore(k).month[ym] = { off:true, date:regSho
 function regApply(k, ym, fn){
   const today = fmtDate(new Date()), recs = regRecs(k), val = id => (document.getElementById(id)||{}).value || '';
   const forms = [{ k:meetUnit, id:'meet' }].concat(GROUP_KEYS.map(g=>({ k:g, id:g }))).filter(f=>f.k===k && val(f.id+'-ym'));
-  const fb = forms.map(f=>regForm(k, val(f.id+'-ym'))), mfS = f => f.id==='meet' ? 'liturgy' : f.id, clean = forms.map(f=>!mfDirty(mfS(f)));
+  const fb = forms.map(f=>mfForm(k, val(f.id+'-ym'))), mfS = f => f.id==='meet' ? 'liturgy' : f.id, clean = forms.map(f=>!mfDirty(mfS(f)));
   const old = {}; Object.keys(recs).forEach(m=>{ if(recs[m] && /^\d{4}-\d{2}$/.test(m)) old[m] = regInfo(k, m); });
   fn();
   let moved = 0;
@@ -4383,7 +4462,7 @@ function regApply(k, ym, fn){
   });
   persist();
   forms.forEach((f,i)=>{
-    const m = val(f.id+'-ym'), n = regForm(k, m), d = document.getElementById(f.id+'-date'), p = document.getElementById(f.id+'-place');
+    const m = val(f.id+'-ym'), n = mfForm(k, m), d = document.getElementById(f.id+'-date'), p = document.getElementById(f.id+'-place');
     if(d.value===fb[i].date) d.value = n.date;
     if(p.value===fb[i].place) p.value = n.place;
     if(clean[i]) mfMark(mfS(f));
@@ -4428,7 +4507,7 @@ function groupTabHtml(k){
   <div class="card no-print">
     <h2>${G.icon} ${G.label} 회의록 작성 <span class="pill" id="${k}-badge"></span></h2>
     <div class="row" style="margin-bottom:8px">
-      <input type="month" id="${k}-ym" title="회의 월">
+      <input type="hidden" id="${k}-ym">
       <input type="date" id="${k}-date" title="회의 날짜">
       <input type="text" id="${k}-place" placeholder="장소" style="width:130px" title="장소">
       <input type="number" id="${k}-count" placeholder="참석 인원" style="width:100px" min="0">
@@ -4446,7 +4525,7 @@ function groupTabHtml(k){
         <input type="file" id="${k}-photo" accept="image/*" multiple style="max-width:260px">
         <span class="status" id="${k}-photo-status"></span>
       </div>
-      <div class="hint" style="margin:4px 0 8px">선택한 월의 회의록에 붙습니다 (한 번에 여러 장 가능, 월 최대 20장). 사진은 자동으로 줄여서 저장하고, 누르면 크게 보입니다.</div>
+      <div class="hint" style="margin:4px 0 8px">위 날짜의 달 회의록에 붙습니다 (한 번에 여러 장 가능, 월 최대 20장). 사진은 자동으로 줄여서 저장하고, 누르면 크게 보입니다.</div>
       <div id="${k}-photos" class="ph-strip"></div>
     </div>
   </div>
@@ -4456,7 +4535,7 @@ function groupTabHtml(k){
       <input type="file" id="${k}-file" multiple accept=".hwp,.hwpx,.xls,.xlsx,.xlsm,.csv,.pdf,.doc,.docx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.zip">
       <span class="status" id="${k}-up-status"></span>
     </div>
-    <p class="hint">엑셀(xlsx·xls·xlsm·csv), 한글(hwp·hwpx), pdf, 워드(doc·docx), 파워포인트(ppt·pptx), txt, 이미지(jpg·png), zip 파일을 올릴 수 있습니다. 여러 개를 한꺼번에 선택해도 됩니다. 파일 1개당 <b>최대 7MB</b>입니다. 위에서 선택한 <b>회의 월</b>의 자료로 등록됩니다.<br><b>한글(hwp·hwpx) 파일</b>은 올리면 글 내용을 그 달 회의록에도 넣어 저장합니다(이미 글이 있으면 바꿀지·이어 붙일지 묻습니다). 전에 올린 한글 파일은 옆의 <b>[📝 회의록에 넣기]</b>로 넣을 수 있습니다.</p>
+    <p class="hint">엑셀(xlsx·xls·xlsm·csv), 한글(hwp·hwpx), pdf, 워드(doc·docx), 파워포인트(ppt·pptx), txt, 이미지(jpg·png), zip 파일을 올릴 수 있습니다. 여러 개를 한꺼번에 선택해도 됩니다. 파일 1개당 <b>최대 7MB</b>입니다. 위 <b>회의 날짜</b>의 달 자료로 등록됩니다.<br><b>한글(hwp·hwpx) 파일</b>은 올리면 글 내용을 그 달 회의록에도 넣어 저장합니다(이미 글이 있으면 바꿀지·이어 붙일지 묻습니다). 전에 올린 한글 파일은 옆의 <b>[📝 회의록에 넣기]</b>로 넣을 수 있습니다.</p>
     <div id="${k}-files" style="margin-top:8px"></div>
   </div>
   <div class="card">
@@ -4471,12 +4550,11 @@ function loadGroupForm(k){
   const ym = document.getElementById(k+'-ym').value;
   if(!ym) return;
   const [y,m] = ym.split('-').map(Number);
-  const rec = grp(k).meetings[ym], fm = regForm(k, ym);
+  const rec = grp(k).meetings[ym], fm = mfForm(k, ym);
   document.getElementById(k+'-date').value    = fm.date;
   document.getElementById(k+'-place').value   = fm.place;
   document.getElementById(k+'-count').value   = rec?.count ?? '';
   rteSet(k+'-content', rec);
-  document.getElementById(k+'-badge').textContent = regBadge(k, ym);
   regGroupHint(k, ym);
   document.getElementById(k+'-files-month').textContent = y+'년 '+m+'월';
   renderGroupFiles(k);
@@ -4484,8 +4562,8 @@ function loadGroupForm(k){
   mfMark(k);
 }
 function saveGroup(k){
-  const ym = document.getElementById(k+'-ym').value;
-  if(!ym){ alert('회의 월을 선택하세요'); return; }
+  const ym = mfYm(k);
+  if(!ym){ alert('회의 날짜를 선택하세요'); return; }
   const body = rteGet(k+'-content');
   const r = {
     date:  document.getElementById(k+'-date').value,
@@ -4495,10 +4573,8 @@ function saveGroup(k){
     savedAt: new Date().toISOString()
   };
   if(body.html) r.html = body.html;
-  grp(k).meetings[ym] = r;
-  persist();
-  if(mfEdit[k]){ mfClose(k, true); return; }
-  mfMark(k); renderGroup(k);
+  if(!mfSave(k, ym, r)) return;
+  renderGroup(k);
   grpMsg(k+'-status', '✅ 저장됨', 'ok');
   setTimeout(()=>grpMsg(k+'-status',''), 2000);
 }
@@ -4507,7 +4583,7 @@ function delGroup(k, ym){
   if(!confirm(ym+' '+GROUPS[k].label+' 회의록을 삭제할까요? (올린 자료 파일과 사진은 그대로 남습니다)')) return;
   delete grp(k).meetings[ym];
   persist(); renderGroup(k);
-  if(!mfDirty(k)) loadGroupForm(k);
+  mfAfterDel(k, ym);
 }
 
 /* ── 자료 목록 ── */
@@ -4540,12 +4616,9 @@ function renderGroup(k){
   } else {
     mfFill(k, keys.map(ym=>{
       const r = g.meetings[ym];
-      const [y,m] = ym.split('-');
-      const head = r
-        ? `${esc(r.date)}${r.place?' · '+esc(r.place):''}${r.count?` · 참석 ${esc(r.count)}명`:''}`
-        : '회의록 미작성 (자료·사진만 등록됨)';
+      const head = r ? esc(mfMeta(r)) : '회의록 미작성 (자료·사진만 등록됨)';
       return `<div class="meet-item" data-ym="${esc(ym)}">
-        <h3>${Number(y)}년 ${Number(m)}월 ${G.label} 회의</h3>
+        <h3>${mfTitle(ym, r, G.label+' 회의', true)}</h3>
         <div class="meet-meta">${head}
           <button class="btn btn-sm no-print" data-act="edit" data-ym="${esc(ym)}">${r ? '수정' : '회의록 쓰기'}</button>
           ${r ? `<button class="btn btn-sm btn-danger no-print" data-act="del" data-ym="${esc(ym)}">삭제</button>` : ''}</div>
@@ -4588,8 +4661,8 @@ async function uploadGroupFiles(k, input){
   input.value = '';   // 같은 파일을 다시 고를 수 있도록
   if(!files.length) return;
   const st = k+'-up-status';
-  const ym = document.getElementById(k+'-ym').value;
-  if(!ym){ alert('회의 월을 먼저 선택하세요'); return; }
+  const ym = mfYm(k);
+  if(!ym){ alert('회의 날짜를 먼저 선택하세요'); return; }
   if(!grpReady(st)) return;
   let ok = 0; const fails = [], hwps = [], skipped = [];
   for(let i=0;i<files.length;i++){
@@ -4793,13 +4866,17 @@ function sameText(a, b){ return String(a||'').replace(/\s+/g,'') === String(b||'
 function hwpTidy(t){
   return String(t||'').replace(/\r/g,'').replace(/[ \t ]+$/gm,'').replace(/\n{3,}/g,'\n\n').replace(/^\s*\n/,'').replace(/\s+$/,'');
 }
+function mfNewRec(scope, ym){
+  const v = f => mfEl(scope, f).value;
+  return v('ym')===ym && v('date') ? { date:v('date'), place:v('place').trim(), count:v('count') } : { ...regForm(scope==='liturgy' ? meetUnit : scope, ym), count:'' };
+}
 // 회의록 자리별(전례단 'liturgy' / 단체 키) 정보: 기록·작성칸·상태 칸·기본 날짜·다시 그리기
 function meetScope(scope){
   if(scope === 'liturgy') return {
     label:MUNIT().label, st:'meet-file-status', ymId:'meet-ym', editorId:'meet-content',
     get: ym => MU().meetings[ym], set: (ym, r) => { MU().meetings[ym] = r; },
     files: ym => meetFiles(ym),
-    base: ym => ({ ...regForm(meetUnit, ym), count:'' }),
+    base: ym => mfNewRec('liturgy', ym),
     redraw: same => { renderMeetings(); renderMeetFiles(); if(same) loadMeetingForm(); }
   };
   const G = GROUPS[scope];
@@ -4807,7 +4884,7 @@ function meetScope(scope){
     label:G.label, st:scope+'-up-status', ymId:scope+'-ym', editorId:scope+'-content',
     get: ym => grp(scope).meetings[ym], set: (ym, r) => { grp(scope).meetings[ym] = r; },
     files: ym => grpFiles(scope, ym),
-    base: ym => ({ ...regForm(scope, ym), count:'' }),
+    base: ym => mfNewRec(scope, ym),
     redraw: same => { renderGroup(scope); if(same) loadGroupForm(scope); }
   };
 }
@@ -4897,7 +4974,7 @@ function bindGroupEvents(k){
   });
   document.getElementById(k+'-file').addEventListener('change', e=>uploadGroupFiles(k, e.target));
   document.getElementById(k+'-photo').addEventListener('change', e=>uploadPhotos(k, e.target));
-  document.getElementById(k+'-ym').addEventListener('change', ()=>mfMonth(k));
+  mfDateBind(k);
 }
 function buildGroupTabs(){
   GROUP_KEYS.forEach(k=>{
@@ -5839,7 +5916,7 @@ function clearLocalData(){
   schedCache = null; schedList = []; schedSelName = ''; schedDraft = null; schedEd = null; schedEdMsg = null;   // 시간표 작성기 자료도 화면에서 지운다
   S = { meetings:{}, suggestions:[], finance:{}, advances:[], members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{}, scheds:{}, schedLearn:{}, units:{} };
   finYM = ymNow();
-  mfScopes().forEach(s=>{ mfHome(s); delete mfBase[s]; }); sugEd = null;   // 쓰던 글도 남기지 않는다
+  mfScopes().forEach(s=>{ mfHome(s); delete mfBase[s]; mfEl(s, 'ym').value = ymNow(); }); sugEd = null;   // 쓰던 글도 남기지 않는다
   renderAll();
 }
 function showConflict(remoteStamp){
@@ -6973,9 +7050,9 @@ restore();
 // 다음 회의일 배지 (전례단·사목평의회·남성총구역)
 updateNextMeet();
 
-// 회의 월 기본값
+// 회의록 작성칸은 이번 달부터
 document.getElementById('meet-ym').value = ymNow();
-document.getElementById('meet-ym').addEventListener('change', ()=>mfMonth('liturgy'));
+mfDateBind('liturgy');
 
 // 출석부 위임 리스너 (표를 다시 그려도 유지된다)
 bindAttendEvents();
