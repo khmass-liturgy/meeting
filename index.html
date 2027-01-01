@@ -694,14 +694,11 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 <!-- ═══════ 출석부 ═══════ -->
 <section class="tab" id="tab-attend">
   <div class="card no-print">
-    <h2 id="att-add-title">🔄 명단 가져오기 / 단원 추가</h2>
+    <h2 id="att-add-title">👤 단원 추가</h2>
     <div class="row">
-      <button class="btn" onclick="fetchRoster()">깃허브 봉사자 명단 가져오기</button>
       <input type="text" id="att-newname" placeholder="새 단원 이름">
       <button class="btn btn-p" onclick="addRosterName()">추가</button>
-      <span class="status" id="att-status"></span>
     </div>
-    <p class="hint" id="att-git-hint">깃허브(khmass-liturgy/liturgy)의 전례 시간표 앱 봉사자 명단을 불러옵니다. 기존 출석 기록은 그대로 유지되고 새 이름만 추가됩니다.</p>
   </div>
   <div class="card">
     <div class="row" style="justify-content:space-between">
@@ -806,7 +803,6 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 <script>
 /* ════════════════════════ 상태 ════════════════════════ */
 const LS_KEY = 'jeonrye-meeting-v1';
-const ROSTER_URL = 'https://raw.githubusercontent.com/khmass-liturgy/liturgy/main/index.html';
 const FB_PATH = 'jeonrye/data';   // Realtime Database 저장 경로
 
 let S = {
@@ -1066,14 +1062,14 @@ function applyUnitUI(){
   set('att-day-hint', dayText ? '각 달의 ' + dayText + '이 회의일입니다.' : '달마다 ' + u.label + ' ' + u.meetTitle + ' 출석을 표시합니다.');
   set('att-title', '🗓 ' + u.label + ' 출석부');
   set('att-stats-what', u.events ? '월례 회의와 부활·성탄 행사를 모두 포함합니다.' : '');
-  set('att-add-title', lit ? '🔄 명단 가져오기 / 단원 추가' : '👤 ' + u.memberWord + ' 추가');
+  set('att-add-title', '👤 ' + u.memberWord + ' 추가');
   set('fin-up-title', '📤 ' + u.label + ' 회비 엑셀 업로드');
   set('dues-title', '💰 ' + u.label + ' 월회비 납부 현황');
   const nn = document.getElementById('att-newname'); if(nn) nn.placeholder = '새 ' + u.memberWord + ' 이름';
   set('meet-file-title', lit ? '📎 회의 자료 첨부 (엑셀 전례표·한글)' : '📎 회의 자료 첨부 (엑셀·한글)');
   const show = (sel, on) => document.querySelectorAll(sel).forEach(el=>{ el.style.display = on ? '' : 'none'; });
   show('#sched-card', lit);
-  show('[onclick="fetchRoster()"], #att-git-hint, #dues-fixed', lit);
+  show('#dues-fixed', lit);
   show('#dues-set', !lit);
   show('#dues-names', duesOwnNames());
   show('.w-fin', hasFin());
@@ -1081,7 +1077,7 @@ function applyUnitUI(){
   document.querySelectorAll('.w-left').forEach(e=>{ e.textContent = leftWord(); });
   document.querySelectorAll('.w-lt').forEach(e=>{ e.textContent = leftTitle(); });
   set('dn-status', '');
-  ['fin-status','finx-status','mb-status','att-status'].forEach(id=>set(id, ''));   // 앞 단체에서 나온 안내 지우기
+  ['fin-status','finx-status','mb-status'].forEach(id=>set(id, ''));   // 앞 단체에서 나온 안내 지우기
 }
 // 단체를 바꾸면 그 단체 자료로 화면을 다시 그린다
 function renderUnit(){
@@ -3869,61 +3865,6 @@ function exportMembersExcel(){
 }
 
 /* ════════════════════════ 출석부 ════════════════════════ */
-/* 시간표 앱 HTML에서 명단을 뽑아내는 예비 경로.
-   정규식 스크래핑은 상대 코드가 바뀌면 깨지므로 여러 형태를 받아주고,
-   이름처럼 보이지 않는 값(코드 조각·키 이름)은 걸러낸다. */
-function parseRosterNames(html){
-  const out = [];
-  const push = v => {
-    const s = String(v==null?'':v).replace(/\s+/g,' ').trim();
-    if(!s || s.length>20) return;
-    if(/[<>{}\[\]()=;:'"\\\/]/.test(s)) return;
-    if(!/[가-힣A-Za-z]/.test(s)) return;
-    if(out.indexOf(s)<0) out.push(s);
-  };
-  const m = html.match(/(?:(?:let|const|var)\s+members\s*=|["']members["']\s*:)\s*(\[[\s\S]*?\])\s*[;,\n]/);
-  if(!m) return out;
-  const block = m[1];
-  try{
-    const arr = JSON.parse(block.replace(/'/g,'"').replace(/,\s*([\]}])/g,'$1'));
-    if(Array.isArray(arr)){
-      arr.forEach(v=>push(typeof v==='string' ? v : (v && (v.name || v['이름']))));
-      if(out.length) return out;
-    }
-  }catch(e){ /* 표준 JSON이 아니면 아래 정규식으로 재시도 */ }
-  if(block.indexOf('{')>=0){
-    [...block.matchAll(/(?:name|이름)\s*:\s*['"]([^'"\n]+)['"]/g)].forEach(x=>push(x[1]));
-    if(out.length) return out;
-  }
-  [...block.matchAll(/['"]([^'"\n]+)['"]/g)].forEach(x=>push(x[1]));
-  return out;
-}
-async function fetchRoster(){
-  const st = document.getElementById('att-status');
-  st.textContent = '불러오는 중...'; st.style.color='var(--muted)';
-  try{
-    // 시간표 앱 HTML의 members 배열에서 추출한다.
-    // (시간표 앱은 Firebase 로 명단을 게시하지 않고 이쪽의 publicRoster 를 읽어가기만 한다.)
-    const res = await fetch(ROSTER_URL, {cache:'no-store'});
-    if(!res.ok) throw new Error('HTTP '+res.status);
-    const names = parseRosterNames(await res.text());
-    const src = '깃허브 시간표 앱';
-    if(!names.length) throw new Error('명단(members)을 찾지 못했습니다. 시간표 앱 구조가 바뀌었을 수 있습니다.');
-    let added = 0;
-    const skipped = [];
-    names.forEach(n=>{
-      if(leftOf(n, S)){ skipped.push(n); return; }   // 탈단 처리한 단원은 시간표 명단에 남아 있어도 다시 넣지 않는다
-      if(!S.roster.includes(n)){ S.roster.push(n); added++; }
-      if(!S.members.some(mm=>mm.name===n)) S.members.push({name:n,bapt:'',feast:'',phone:'',duty:'',joined:'',addr:'',note:''});
-    });
-    persist(); renderAttend(); renderMembers(); renderDues();
-    st.textContent = `✅ ${src}에서 ${names.length}명 확인, ${added}명 새로 추가`
-      + (skipped.length ? ` (탈단 단원 ${skipped.join(', ')}은 제외)` : '');
-    st.style.color='var(--ok)';
-  }catch(e){
-    st.textContent = '❌ '+e.message; st.style.color='var(--bad)';
-  }
-}
 function addRosterName(){
   const el = document.getElementById('att-newname');
   const n = el.value.trim(); if(!n) return;
@@ -5887,6 +5828,9 @@ async function cloudLoad(){
       sync.textContent = '새 저장소 — 수정하면 자동 저장됩니다'; sync.style.color='#bbb';
     }
     startRemoteWatch();
+    // 예전 판이 누구나 볼 수 있는 주소에 올려 두던 이름 목록을 지운다.
+    // (시간표 앱은 이제 로그인해서 jeonrye/data/roster 를 직접 읽는다. 옛 화면이 다시 올렸을 수 있어 열 때마다 확인한다.)
+    fbDB.ref('jeonrye/publicRoster').remove().catch(()=>{});
   }catch(e){
     sync.textContent = '❌ '+ (e.code==='PERMISSION_DENIED' ? '권한 없음 (보안 규칙 확인)' : e.message);
     sync.style.color='#f88';
@@ -5932,8 +5876,6 @@ async function cloudSaveNow(force){
     cloudBaseline = stamp;   // 감시 리스너가 내 저장을 충돌로 오인하지 않도록 먼저 갱신
     await fbDB.ref(FB_PATH).set(Object.assign({}, S, {savedAt:stamp, savedBy:firebase.auth().currentUser.email}));
     cloudBaseData = snapAtSave;
-    // 시간표 앱이 읽어갈 수 있도록 이름 목록만 공개 노드에 게시 (개인정보 제외)
-    await fbDB.ref('jeonrye/publicRoster').set({ names: S.roster, updatedAt: stamp });
     savedSeq = seqAtSave;
     hideConflict();
     sync.textContent = '✅ 자동 저장됨 '+new Date().toLocaleTimeString('ko-KR'); sync.style.color='#7fd694';
