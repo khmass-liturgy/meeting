@@ -225,6 +225,29 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 @media screen and (min-width:721px){ .meet-item.editing .rte-bar{position:sticky;top:0;z-index:5} }
 @media screen and (max-width:720px){ .meet-item.editing .rte-bar{gap:2px;padding:5px 4px} .meet-item.editing .rte-bar button{padding:0 5px} .meet-item.editing .rte-sep{margin:0 1px} }
 .sug-done{opacity:.55;text-decoration:line-through}
+#sug-body .sug-t{white-space:pre-wrap;overflow-wrap:anywhere}
+#sug-body .sug-d{white-space:nowrap}
+#sug-body .sug-b .btn{margin:1px}
+#sug-body .sug-ed td{border:2px solid var(--gold-l)}
+#sug-body .sug-ed input{width:auto;border:1px solid var(--line);padding:8px 10px;background:#fff}
+#sug-body .sug-ed textarea{min-height:90px;margin:8px 0;display:block}
+@media screen{ #sug-body tr.sug-src{display:none} }   /* 고치는 중인 줄은 화면에서만 숨긴다 (인쇄에는 저장된 글이 나온다) */
+@media screen and (max-width:720px){   /* 휴대폰: 내용을 둘째 줄에 넓게 */
+  .sug-tbl,.sug-tbl tbody{display:block}
+  .sug-tbl thead{display:none}
+  .sug-tbl td{border:none}
+  #sug-body tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"d w k b" "t t t t";align-items:center;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;padding:2px 0}
+  #sug-body tr.sug-src{display:none}
+  #sug-body tr:has(>td.empty),#sug-body tr.sug-ed{display:block}
+  #sug-body tr.sug-ed td{display:block;border-radius:8px}
+  #sug-body .sug-d{grid-area:d;color:var(--muted);font-size:12.5px;padding-right:0}
+  #sug-body .sug-w{grid-area:w;font-weight:700;overflow-wrap:anywhere}
+  #sug-body .sug-k{grid-area:k;white-space:nowrap;font-size:12.5px;padding:4px}
+  #sug-body .sug-k::before{content:'처리 ';color:var(--muted)}
+  #sug-body .sug-k input{width:auto;vertical-align:middle}
+  #sug-body .sug-b{grid-area:b;white-space:nowrap;padding:4px 7px 4px 2px}
+  #sug-body .sug-t{grid-area:t;padding-top:2px}
+}
 
 @media print{
   header nav,#gistbar,.no-print,.btn{display:none!important}
@@ -551,8 +574,8 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   </div>
   <div class="card">
     <h2>📋 건의사항 목록 <span class="pill" id="sug-count"></span></h2>
-    <table>
-      <thead><tr><th style="width:90px">날짜</th><th style="width:90px">건의자</th><th>내용</th><th style="width:70px" class="c">처리</th><th style="width:60px" class="c no-print">삭제</th></tr></thead>
+    <table class="sug-tbl">
+      <thead><tr><th style="width:90px">날짜</th><th style="width:90px">건의자</th><th>내용</th><th style="width:70px" class="c">처리</th><th style="width:120px" class="c no-print">수정·삭제</th></tr></thead>
       <tbody id="sug-body"></tbody>
     </table>
   </div>
@@ -2908,19 +2931,53 @@ function addSuggest(){
   document.getElementById('sug-who').value=''; document.getElementById('sug-text').value='';
   persist(); renderSuggest();
 }
+/* 고치는 중인 건의사항 {unit 단체, id, date, who, text, was 열 때의 내용}. 칸에 쓰는 대로 여기에 담아,
+   목록을 다시 그리거나 다른 단체를 다녀와도 쓰던 글이 남는다 */
+let sugEd = null;
+const sugKey = o => JSON.stringify([o.date||'', o.who||'', o.text||'']);
+const sugDirty = () => !!sugEd && sugKey(sugEd) !== sugEd.was;
+const sugLeave = () => !sugDirty() || confirm(UNITS[sugEd.unit].label+' 건의사항에 저장하지 않은 내용이 있습니다.\n\n[확인] 저장하지 않고 버리기\n[취소] 돌아가서 마저 쓰기');
 function renderSuggest(){
-  const tb = document.getElementById('sug-body');
-  document.getElementById('sug-count').textContent = U().suggestions.length + '건';
-  if(!U().suggestions.length){ tb.innerHTML='<tr><td colspan="5" class="empty">등록된 건의사항이 없습니다.</td></tr>'; return; }
-  tb.innerHTML = U().suggestions.map(s=>`
-    <tr class="${s.done?'sug-done':''}">
-      <td>${esc(s.date)}</td><td>${esc(s.who)}</td><td>${esc(s.text)}</td>
-      <td class="c"><input type="checkbox" ${s.done?'checked':''} onchange="toggleSug(${s.id})" title="처리 완료"></td>
-      <td class="c no-print"><button class="btn btn-sm btn-danger" onclick="delSug(${s.id})">✕</button></td>
-    </tr>`).join('');
+  const tb = document.getElementById('sug-body'), list = U().suggestions;
+  document.getElementById('sug-count').textContent = list.length + '건';
+  if(!list.length){ tb.innerHTML='<tr><td colspan="5" class="empty">등록된 건의사항이 없습니다.</td></tr>'; return; }
+  tb.innerHTML = list.map(s=>{
+    const ed = sugEd && sugEd.unit===curUnit && sugEd.id===s.id;
+    return `
+    <tr class="${s.done?'sug-done':''}${ed?' sug-src':''}">
+      <td class="sug-d">${esc(s.date)}</td><td class="sug-w">${esc(s.who)}</td><td class="sug-t">${esc(s.text)}</td>
+      <td class="c sug-k"><input type="checkbox" ${s.done?'checked':''} onchange="toggleSug(${s.id})" title="처리 완료"></td>
+      <td class="c no-print sug-b"><button class="btn btn-sm" onclick="editSug(${s.id})">수정</button><button class="btn btn-sm btn-danger" onclick="delSug(${s.id})" title="삭제">✕</button></td>
+    </tr>` + (!ed ? '' : `<tr class="sug-ed no-print"><td colspan="5">
+      <div class="row"><input type="date" value="${esc(sugEd.date)}" oninput="sugEd.date=this.value" title="날짜">
+        <input type="text" value="${esc(sugEd.who)}" oninput="sugEd.who=this.value" placeholder="건의자" style="width:110px"></div>
+      <textarea id="sug-ed-text" oninput="sugEd.text=this.value" placeholder="건의 내용">${esc(sugEd.text)}</textarea>
+      <div class="row"><button class="btn btn-p" onclick="saveSug()">저장</button><button class="btn" onclick="cancelSug()">취소</button></div>
+    </td></tr>`);
+  }).join('');
 }
+function editSug(id){
+  const s = U().suggestions.find(x=>x.id===id); if(!s || !sugLeave()) return;
+  sugEd = { unit:curUnit, id, date:s.date||'', who:s.who||'', text:s.text||'', was:sugKey(s) };
+  renderSuggest();
+  const t = document.getElementById('sug-ed-text');
+  t.style.height = Math.min(t.scrollHeight+4, 400)+'px';          // 긴 글도 펼쳐서 보이게
+  if(matchMedia('(pointer:fine)').matches){ t.focus({preventScroll:true}); t.setSelectionRange(t.value.length, t.value.length); }
+  t.closest('tr').scrollIntoView({block:'nearest'});
+}
+function saveSug(){
+  const s = U().suggestions.find(x=>x.id===sugEd.id), text = sugEd.text.trim();
+  if(!text){ alert('건의 내용을 입력하세요'); return; }
+  if(s){ s.date = sugEd.date || s.date; s.who = sugEd.who.trim(); s.text = text; persist(); }
+  sugEd = null; renderSuggest();
+}
+function cancelSug(){ if(sugLeave()){ sugEd = null; renderSuggest(); } }
 function toggleSug(id){ const s=U().suggestions.find(x=>x.id===id); if(s){ s.done=!s.done; persist(); renderSuggest(); } }
-function delSug(id){ U().suggestions = U().suggestions.filter(x=>x.id!==id); persist(); renderSuggest(); }
+function delSug(id){
+  const s = U().suggestions.find(x=>x.id===id);
+  if(!s || !confirm('이 건의사항을 삭제할까요?\n\n'+String(s.text||'').slice(0, 60))) return;   // [수정] 바로 옆이라 잘못 누르기 쉽다
+  U().suggestions = U().suggestions.filter(x=>x.id!==id); persist(); renderSuggest();
+}
 
 /* ════════════════════════ 회비관리 ════════════════════════ */
 function finMove(d){
@@ -5782,7 +5839,7 @@ function clearLocalData(){
   schedCache = null; schedList = []; schedSelName = ''; schedDraft = null; schedEd = null; schedEdMsg = null;   // 시간표 작성기 자료도 화면에서 지운다
   S = { meetings:{}, suggestions:[], finance:{}, advances:[], members:[], leftMembers:[], attendance:{}, roster:[], eventDates:{}, groups:{}, events:{}, evDel:{}, gcal:{}, scheds:{}, schedLearn:{}, units:{} };
   finYM = ymNow();
-  mfScopes().forEach(s=>{ mfHome(s); delete mfBase[s]; });   // 쓰던 글도 남기지 않는다
+  mfScopes().forEach(s=>{ mfHome(s); delete mfBase[s]; }); sugEd = null;   // 쓰던 글도 남기지 않는다
   renderAll();
 }
 function showConflict(remoteStamp){
@@ -5835,6 +5892,7 @@ function startAppVersionWatch(){
 function unsavedForms(){
   const out = [];
   mfScopes().forEach(s=>{ if(mfDirty(s)) out.push(mfName(s)+' 회의록 작성칸'); });
+  if(sugDirty()) out.push(UNITS[sugEd.unit].label+' 건의사항');
   if(rdDirty() || document.getElementById('rd-paste').textContent.trim()) out.push('이달의 독서');
   return out;
 }
