@@ -437,7 +437,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .zm-lb .vac,.zm-lb.vac b{color:#B3261E}
 /* 넓은 구역 안의 이름: d 동, a 아파트·주택, e 그 밖 */
 #zm-map .zm-pl{pointer-events:none}
-.zm-pl>div{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1.3;font-size:12.5px;font-weight:700;color:#6A3F1B;
+.zm-pl>div{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;line-height:1.3;font-size:12.5px;font-weight:700;color:#6A3F1B;
   text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
 .zm-pl.a>div{font-size:11px;font-weight:600;color:#2F2A26;background:rgba(255,255,255,.88);border:1px solid rgba(90,75,60,.35);border-radius:5px;padding:0 5px;text-shadow:none}
 .zm-pl.e>div{font-size:11.5px;font-weight:600;color:#4C5A4A}
@@ -1243,8 +1243,8 @@ function showTab(id){
    지도: OpenStreetMap, 지도 도구: Leaflet 1.9.4 (vendor/leaflet, BSD-2). 탭을 처음 열 때만 불러온다.
    구역 경계: data/zone-map.json 의 zones['12'] = { c 색 번호, at 이름 놓을 자리, line 경계, more 떨어져 있는 곳들 [{ at, line }] }. 공개 저장소이므로 경계만 두고,
    구역장 이름·연락처는 로그인한 뒤의 명부(U().zones, members)에서 가져온다. 9-1구역·9-2구역은 지도의 9구역에 함께 나온다.
-   places: 넓은 구역 안에 적는 이름 [{ k 갈래(ZM_KIND), n 이름, s 지도에 짧게 적는 이름, at 자리 }], big: [작은 구역 크게]에서 빼는 넓은 곳. */
-const ZM_VER = '4';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
+   places: 넓은 구역 안에 적는 이름 [{ k 갈래(ZM_KIND), n 이름, s 지도에 짧게 적는 이름(\n 은 두 줄), at 자리 }], big: [작은 구역 크게]에서 빼는 넓은 곳. */
+const ZM_VER = '5';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
 const ZM_COLOR = ['#2767B0', '#D9771A', '#3F8F35', '#8A4FB8'];   // 이웃한 구역끼리 다른 색 (번호는 zone-map.json)
 const ZM_KIND = { d:'동', a:'아파트·주택', e:'그 밖' };
 let ZM = null, zmBusy = false, zmSel = '';
@@ -1296,7 +1296,7 @@ function zmapBuild(box, d){
     const edge = L.polyline(parts.map(a=>a.line.concat([a.line[0]])), { color:c, weight:2.5, interactive:false }).addTo(map);
     p.on('click', e=>{ L.DomEvent.stopPropagation(e); zmapPick(k, false, e.latlng); });
     ZM.shapes[k] = { p, edge, c };
-    (z.places||[]).forEach(a=>ZM.places.push({ zone:k, k:a.k, at:a.at, m:word(a.at, 'zm-pl '+a.k, `<div class="off">${esc(a.s||a.n)}</div>`) }));
+    (z.places||[]).forEach(a=>ZM.places.push({ zone:k, k:a.k, at:a.at, m:word(a.at, 'zm-pl '+a.k, `<div class="off">${esc(a.s||a.n).replace('\n', '<br>')}</div>`) }));
     ZM.labels[k] = parts.map(a=>word(a.at, 'zm-lb'));
   });
   ZM.places.sort((a, b)=>'dae'.indexOf(a.k) - 'dae'.indexOf(b.k));   // 자리가 모자라면 동 이름부터 적는다
