@@ -424,6 +424,46 @@ td input{width:100%;border:none;padding:2px;background:transparent}
   .rd-text li li,.rd-list li{break-inside:avoid}.rd-text li>ul{break-before:avoid}
   #tab-reading .rd-meta a{color:inherit;text-decoration:none}
 }
+/* 구역지도 (남성총구역) */
+.zm-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
+#zm-map{height:min(78vh,780px);min-height:440px;border:1px solid var(--line);border-radius:10px;position:relative;z-index:0;isolation:isolate;background:#EEF0EC;font-family:inherit}
+#zm-map .zm-tile{filter:saturate(.55) brightness(1.04)}
+#zm-map .zm-msg{padding:40px 16px;text-align:center;color:var(--muted);font-size:14px;line-height:1.8}
+#zm-map .zm-lb{display:flex;align-items:center;justify-content:center;pointer-events:none}
+.zm-lb>div{flex:0 0 auto;text-align:center;white-space:nowrap;line-height:1.15;color:#1d1a18;
+  text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
+.zm-lb b{font-weight:800;display:block}
+.zm-lb span{display:block;font-weight:600}
+.zm-lb .vac,.zm-lb.vac b{color:#B3261E}
+#zm-map .zm-ch{display:flex;flex-direction:column;align-items:center;pointer-events:none;line-height:1.1}
+.zm-ch i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--wine);color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);
+  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.zm-ch span{font-size:11.5px;font-weight:700;color:var(--wine);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
+#zm-map .leaflet-popup-content{margin:12px 16px;font-size:14px;line-height:1.6;font-family:'Noto Sans KR',sans-serif}
+#zm-map .leaflet-popup-content h3{font-size:16px;color:var(--wine);margin-bottom:2px}
+#zm-map .leaflet-popup-content div+h3{margin-top:10px}
+#zm-map .leaflet-popup-content a{color:var(--blue);font-weight:600}
+.zm-vac{color:#B3261E;font-weight:700}
+.zm-ph{display:none}
+.zm-list{list-style:none;border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:min(78vh,780px)}
+.zm-list li+li{border-top:1px solid var(--line)}
+.zm-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 10px;width:100%;padding:8px 10px;border:none;background:#fff;font:inherit;font-size:14px;line-height:1.45;color:var(--ink);text-align:left;cursor:pointer}
+.zm-row:hover{background:#FCFAF5}
+.zm-row.on{background:#FFF3CF}
+.zm-row i{grid-row:span 2;align-self:center;font-style:normal;font-weight:700;font-size:13px;min-width:42px;padding:4px 6px;border-radius:8px;border:2px solid var(--c,#B8AFA2);background:var(--b,#F4F1EB);text-align:center}
+.zm-row small{font-size:12.5px;color:#6b6156;grid-column:2}
+.zm-row.off{cursor:default}
+@media(max-width:860px){.zm-grid{grid-template-columns:minmax(0,1fr)}#zm-map{height:min(70vh,620px);min-height:380px}.zm-list{max-height:none}}
+@media print{
+  .zm-grid{display:block}
+  #zm-map{min-height:0;border:1px solid #bbb;border-radius:0;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #zm-map .leaflet-control-zoom,#zm-map .leaflet-popup-pane{display:none}
+  .zm-side{break-before:page}
+  .zm-ph{display:block;font-size:16px;color:var(--wine);margin-bottom:8px}
+  .zm-list{columns:2;column-gap:12px;max-height:none;overflow:visible;border:none}
+  .zm-list li{break-inside:avoid;border:none!important}
+  .zm-row{padding:4px 2px;font-size:11.5px;print-color-adjust:exact;-webkit-print-color-adjust:exact}.zm-row small{font-size:10.5px}.zm-row.on{background:none}
+}
 #upd-banner{position:sticky;top:0;z-index:60;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;
   background:#F5C451;color:#3a2a00;padding:9px 16px;font-size:13.5px;line-height:1.5;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .prt-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 10px;font-size:13px}
@@ -462,6 +502,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <button data-tab="finance" onclick="showTab('finance')">회비관리</button>
     <button data-tab="member" onclick="showTab('member')">단원관리</button>
     <button data-tab="attend" onclick="showTab('attend')">출석부</button>
+    <button data-tab="zmap" onclick="showTab('zmap')">🗺 구역지도</button>
     <button data-tab="studio" onclick="showTab('studio')">🎬 사진·동영상 편집</button>
     <button data-tab="stats" onclick="showTab('stats')">봉사통계</button>
   </nav>
@@ -841,6 +882,27 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 
 <!-- ═══════ 사목평의회 / 남성총구역 (같은 틀 — 내용은 JS 가 채운다) ═══════ -->
 <!-- ═══════ 사진·동영상 편집 (촬영팀) — 화면과 기능은 studio/ 폴더, 탭을 열 때 불러온다 ═══════ -->
+<!-- ═══════ 구역지도 (남성총구역) ═══════ -->
+<section class="tab" id="tab-zmap">
+  <div class="card">
+    <h2><span>🗺 구역지도</span> <span class="pill" id="zm-count"></span>
+      <span class="no-print" style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap">
+        <button class="btn btn-sm" onclick="zmapView('all')">전체 보기</button>
+        <button class="btn btn-sm" onclick="zmapView('apt')">작은 구역 크게</button>
+        <button class="btn btn-sm" id="zm-print" onclick="zmapPrint()">🖨 인쇄</button>
+      </span>
+    </h2>
+    <div class="zm-grid">
+      <div>
+        <div id="zm-map"></div>
+        <p class="hint"><b class="zm-vac">빨간 번호</b>와 점선 테두리는 구역장이 <b class="zm-vac">공석</b>인 구역입니다. 1구역 위쪽 경계는 받은 지도 사진이 그곳에서 끝나 아직 그리지 못했습니다.</p>
+        <p class="hint no-print">지도나 목록에서 구역을 누르면 구역장과 관할구역이 나옵니다. 구역장 이름은 [구역장 관리] 명부에서 바로 가져오므로 명부를 고치면 지도도 함께 바뀝니다.</p>
+      </div>
+      <div class="zm-side"><h3 class="zm-ph">구역별 구역장</h3><ul class="zm-list" id="zm-list"></ul></div>
+    </div>
+  </div>
+</section>
+
 <section class="tab" id="tab-studio"><div id="studio-host"></div></section>
 
 <section class="tab" id="tab-pastoral"></section>
@@ -1068,7 +1130,7 @@ const UNITS = {
   liturgy: { label:'전례단',  meetTitle:'정기회의', memberWord:'단원',   place:'마테오방',
              tabs:['meeting','reading','suggest','finance','member','attend','stats'], events:true },
   men:     { label:'남성총구역', meetTitle:'정기회의', memberWord:'구역장', leftWord:'퇴임', place:'', zones:true,
-             tabs:['meeting','finance','member','attend'], events:false, panel:'men' },
+             tabs:['meeting','finance','member','attend','zmap'], events:false, panel:'men' },
   gu92:    { label:'9-2구역', meetTitle:'모임',     memberWord:'구역원', leftTitle:'빠진 구역원', place:'',
              tabs:['meeting','suggest','member','attend'], events:false },
   angel:   { label:'천사회',  meetTitle:'회의',     memberWord:'회원', leftWord:'탈퇴', place:'',
@@ -1158,6 +1220,157 @@ function showTab(id){
   if(id === 'stats') renderServe();
   if(id === 'reading') renderReading();
   if(id === 'studio') openStudio();
+  if(id === 'zmap') openZmap();
+}
+/* ── 구역지도 (UNITS 의 tabs 에 'zmap' 이 있는 단체: 남성총구역) ──
+   지도: OpenStreetMap, 지도 도구: Leaflet 1.9.4 (vendor/leaflet, BSD-2). 탭을 처음 열 때만 불러온다.
+   구역 경계: data/zone-map.json 의 zones['12'] = { c 색 번호, at 이름 놓을 자리, line 경계 }. 공개 저장소이므로 경계만 두고,
+   구역장 이름·연락처는 로그인한 뒤의 명부(U().zones, members)에서 가져온다. 9-1구역·9-2구역은 지도의 9구역에 함께 나온다. */
+const ZM_VER = '1';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
+const ZM_COLOR = ['#2767B0', '#D9771A', '#3F8F35', '#8A4FB8'];   // 이웃한 구역끼리 다른 색 (번호는 zone-map.json)
+let ZM = null, zmBusy = false, zmSel = '';
+const zmNo = name => (String(name||'').match(/^(\d+)(?:-\d+)?\s*구역/)||[])[1] || '';
+// 명부에서 번호가 있는 구역을 번호순으로: { no 지도 번호, name, area, note, mems }
+function zmZones(){
+  return U().zones.filter(z=>zmNo(z.name)).map(z=>({ no:zmNo(z.name), name:z.name, area:z.area||'', note:z.note||'', mems:U().members.filter(m=>zonesOfMem(m).includes(z.name)) }))
+    .sort((a,b)=>zoneRank(a.name) - zoneRank(b.name));
+}
+function zmLoad(tag, attr){
+  return new Promise((ok, no)=>{ const e = Object.assign(document.createElement(tag), attr); e.onload = ok; e.onerror = ()=>{ e.remove(); no(new Error('load')); }; document.head.appendChild(e); });
+}
+async function openZmap(){
+  if(ZM){ ZM.map.invalidateSize({ animate:false }); zmapFill(); return; }
+  zmapList();
+  if(zmBusy) return;
+  zmBusy = true;
+  const box = document.getElementById('zm-map');
+  box.innerHTML = '<div class="zm-msg">지도를 불러오는 중…</div>';
+  try{
+    const [d] = await Promise.all([
+      fetch('data/zone-map.json?v='+ZM_VER).then(r=>{ if(!r.ok) throw new Error('data'); return r.json(); }),
+      window.L || zmLoad('script', { src:'vendor/leaflet/leaflet.js?v='+ZM_VER }),
+      document.getElementById('zm-css') || zmLoad('link', { id:'zm-css', rel:'stylesheet', href:'vendor/leaflet/leaflet.css?v='+ZM_VER })
+    ]);
+    box.innerHTML = '';
+    zmapBuild(box, d);
+  }catch(e){
+    ZM = null;
+    box.innerHTML = '<div class="zm-msg">❌ 지도를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.<br><button class="btn btn-sm" onclick="openZmap()">다시 불러오기</button></div>';
+  }finally{ zmBusy = false; }
+}
+function zmapBuild(box, d){
+  const map = L.map(box, { zoomSnap:.25, zoomDelta:.75, minZoom:11, maxZoom:18, scrollWheelZoom:false, attributionControl:false });
+  L.control.attribution({ prefix:'<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' }).addTo(map);
+  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, className:'zm-tile',
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자' }).addTo(map);
+  // 성당 관할 밖은 어둡게. 사진이 끝나는 곳(top)보다 위는 알 수 없으므로 그대로 둔다
+  const t = d.top, far = [[t,125.9],[t,127.6],[37.2,127.6],[37.2,125.9]];
+  L.polygon([far, d.parish], { stroke:false, fillColor:'#4b4f55', fillOpacity:.34, interactive:false }).addTo(map);
+  L.polyline(d.parish, { color:'#C62828', weight:3.5, opacity:.9, interactive:false }).addTo(map);
+  ZM = { map, d, tiles, shapes:{}, labels:{}, all:L.latLngBounds(d.parish),
+    apt:L.latLngBounds(Object.entries(d.zones).filter(([k])=>!['1','3','16'].includes(k)).flatMap(([,z])=>z.line)) };
+  Object.entries(d.zones).forEach(([k, z])=>{
+    const c = ZM_COLOR[z.c], p = L.polygon(z.line, { stroke:false, fillColor:c, fillOpacity:.26 }).addTo(map);
+    const edge = L.polyline(k==='1' ? d.line1 : z.line.concat([z.line[0]]), { color:c, weight:2.5, interactive:false }).addTo(map);
+    p.on('click', e=>{ L.DomEvent.stopPropagation(e); zmapPick(k, false); });
+    ZM.shapes[k] = { p, edge, c };
+    ZM.labels[k] = L.marker(z.at, { interactive:false, keyboard:false, icon:L.divIcon({ className:'zm-lb', iconSize:[0,0] }) }).addTo(map);
+  });
+  L.marker(d.church, { interactive:false, keyboard:false, zIndexOffset:500, icon:L.divIcon({ className:'zm-ch', iconSize:[70,40], iconAnchor:[35,14], html:'<i><svg width="12" height="15" viewBox="0 0 12 15" aria-hidden="true"><path d="M4.6 0h2.8v4H12v2.8H7.4V15H4.6V6.8H0V4h4.6z" fill="#fff"/></svg></i><span>교하성당</span>' }) }).addTo(map);
+  // 휴대폰: 전체가 보일 때는 한 손가락으로 화면이 넘어가고, 확대했을 때만 지도가 움직인다. 컴퓨터: 지도를 한 번 누른 뒤에만 휠로 확대된다
+  const drag = ()=>{ if(L.Browser.mobile) map.dragging[map.getZoom() > ZM.fit + .1 ? 'enable' : 'disable'](); };
+  map.on('click', ()=>zmapPick('', false));
+  map.on('mousedown', ()=>map.scrollWheelZoom.enable());
+  map.on('mouseout', ()=>map.scrollWheelZoom.disable());
+  map.on('zoomend', ()=>{ drag(); zmapLabels(); });
+  zmapView('all', false);
+  drag();
+  zmapFill();
+}
+function zmapView(what, animate){
+  if(!ZM) return;
+  ZM.map.closePopup();
+  ZM.map.invalidateSize({ animate:false });
+  ZM.fit = ZM.map.getBoundsZoom(ZM.all, false, L.point(8, 8));
+  ZM.map.fitBounds(ZM[what], { padding:[4,4], animate:animate !== false });
+}
+// 명부가 바뀌면 지도와 목록을 다시 채운다
+function zmapFill(){
+  zmapList();
+  if(!ZM) return;
+  const by = {}; zmZones().forEach(z=>(by[z.no] = by[z.no]||[]).push(z));
+  ZM.by = by;
+  if(zmSel && ZM.pop && ZM.pop.isOpen()) ZM.pop.setContent(zmapCard(zmSel));
+  Object.entries(ZM.shapes).forEach(([k, s])=>{
+    const vac = !!by[k] && by[k].every(z=>!z.mems.length), on = k===zmSel;
+    s.edge.setStyle({ weight:on ? 5 : 2.5, dashArray:vac && !on ? '6 5' : null });
+    s.p.setStyle({ fillOpacity:on ? .5 : vac ? .12 : .28 });
+    if(on) s.edge.bringToFront();
+  });
+  zmapLabels();
+}
+// 번호·이름은 그 구역 안에 들어가는 만큼만 적는다 (좁으면 번호만, 확대하면 이름까지)
+function zmapLabels(){
+  if(!ZM || !ZM.by) return;
+  const at = ll => ZM.map.latLngToLayerPoint(ll);
+  Object.entries(ZM.d.zones).forEach(([k, z])=>{
+    const L0 = ZM.by[k]||[], names = L0.flatMap(x=>x.mems.map(m=>m.name)), vac = !!L0.length && !names.length;
+    const c = at(z.at), P = z.line.map(at), gap = (a, b)=>{   // 이름 놓을 자리에서 가로(세로)로 비어 있는 반폭
+      let g = 1e9; P.forEach((p, i)=>{ const q = P[(i+1)%P.length]; if((p[b]-c[b])*(q[b]-c[b]) <= 0 && p[b] !== q[b]) g = Math.min(g, Math.abs(p[a] + (q[a]-p[a])*(c[b]-p[b])/(q[b]-p[b]) - c[a])); });
+      return g; };
+    const w = gap('x','y')*2, h = gap('y','x')*2, sub = vac ? '공석' : names.join('·');
+    const nf = Math.max(9, Math.min(22, Math.min(h*.5, w*.55))), sf = Math.max(10.5, Math.min(14, nf*.72));
+    const two = sub && h > nf*1.15 + sf*1.2 + 4 && w > sub.length*sf + 4;
+    const el = ZM.labels[k].getElement(); if(!el) return;
+    el.classList.toggle('vac', vac);
+    el.innerHTML = `<div><b style="font-size:${nf.toFixed(1)}px">${k}${two && w > 60 ? '구역' : ''}</b>${two ? `<span class="${vac ? 'vac' : ''}" style="font-size:${sf.toFixed(1)}px">${esc(sub)}</span>` : ''}</div>`;
+  });
+}
+function zmapCard(k){
+  const L0 = (ZM.by||{})[k]||[];
+  if(!L0.length) return `<h3>${k}구역</h3><div>구역장 명부에 없는 구역입니다.</div>`;
+  return L0.map(z=>`<h3>${esc(z.name)}</h3><div>${z.mems.length ? z.mems.map(m=>`<b>${esc(m.name)}</b> ${esc(m.bapt||'')}${m.phone ? `<br>📞 <a href="tel:${esc(String(m.phone).replace(/[^\d+]/g,''))}">${esc(m.phone)}</a>` : ''}`).join('<br>') : '<span class="zm-vac">공석</span>'}${z.area ? '<br>관할: '+esc(z.area) : ''}${z.note ? '<br>'+esc(z.note) : ''}</div>`).join('');
+}
+// 구역 고르기. go: 목록에서 누른 것이라 그 구역으로 지도를 옮긴다
+function zmapPick(k, go){
+  if(!ZM) return;
+  zmSel = k && ZM.d.zones[k] ? k : '';
+  zmapFill();
+  if(!zmSel){ ZM.map.closePopup(); return; }
+  const z = ZM.d.zones[k];
+  if(go){
+    document.getElementById('zm-map').scrollIntoView({ block:'nearest' });
+    ZM.map.fitBounds(L.latLngBounds(z.line), { maxZoom:16, padding:[50,70], animate:false });
+  }
+  ZM.pop = L.popup({ maxWidth:250, autoPanPadding:[10,10], offset:[0,-16] }).setLatLng(z.at).setContent(zmapCard(k)).openOn(ZM.map);
+}
+function zmapList(){
+  const Z = zmZones(), on = ZM ? ZM.d.zones : null;
+  document.getElementById('zm-count').textContent = Z.length ? zoneCount() : '';
+  document.getElementById('zm-list').innerHTML = Z.length ? Z.map(z=>{
+    const s = on && on[z.no], c = s ? ZM_COLOR[s.c] : '', who = z.mems.map(m=>`<b>${esc(m.name)}</b> ${esc(m.bapt||'')}`).join(', ') || '<span class="zm-vac">공석</span>';
+    return `<li><button class="zm-row${s && z.no===zmSel ? ' on' : ''}${on && !s ? ' off' : ''}" ${on && !s ? 'disabled' : `onclick="zmapPick('${z.no}',true)"`}>
+      <i${c ? ` style="--c:${c};--b:${c}22"` : ''}>${esc(z.name.replace(/\s*구역$/,''))}</i><span>${who}</span><small>${esc(z.area)}${on && !s ? (z.area ? ' · ' : '')+'<span class="zm-vac">지도에 경계 없음</span>' : ''}</small></button></li>`;
+  }).join('') : '<li class="hint" style="padding:10px">구역장 명부가 비어 있습니다. [구역장 관리]에서 명단을 올리면 구역장 이름이 지도에 함께 나옵니다.</li>';
+}
+// 인쇄: A4 한 장에 맞는 크기로 지도를 바꾸고, 지도 그림이 다 뜬 뒤에 인쇄한다
+async function zmapPrint(){
+  if(!ZM || ZM.printing) return;
+  ZM.printing = true;
+  const box = document.getElementById('zm-map'), bt = document.getElementById('zm-print'), c = ZM.map.getCenter(), z = ZM.map.getZoom(), was = zmSel;
+  bt.textContent = '준비 중…';
+  zmapPick('', false);
+  box.style.cssText = 'width:680px;height:815px;max-width:none';
+  ZM.map.invalidateSize({ animate:false });
+  ZM.map.fitBounds(ZM.all, { padding:[2,2], animate:false });
+  await new Promise(r=>{ const t0 = Date.now(), iv = setInterval(()=>{ if((!ZM.tiles.isLoading() && Date.now()-t0 > 500) || Date.now()-t0 > 8000){ clearInterval(iv); r(); } }, 150); });
+  window.print();
+  box.style.cssText = '';
+  ZM.map.invalidateSize({ animate:false });
+  ZM.map.setView(c, z, { animate:false });
+  bt.textContent = '🖨 인쇄';
+  ZM.printing = false;
+  if(was) zmapPick(was, false);
 }
 /* ── 사진·동영상 편집 (studio/) ──
    탭을 처음 열 때만 불러오므로 다른 메뉴는 느려지지 않는다. 기능을 늘리는 방법은 studio/README.md. */
@@ -3959,6 +4172,7 @@ function delMember(i){
 }
 function renderMembers(){
   renderLeft();
+  if(UNIT().zones && curLitTab==='zmap') zmapFill();
   const tb = document.getElementById('mb-body');
   const zn = UNIT().zones, mode = zn ? mbZoneSort : mbSortMode, cols = MB_COLS();
   document.getElementById('mb-table').classList.toggle('zone-tbl', !!zn);

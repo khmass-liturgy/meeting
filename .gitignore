@@ -85,4 +85,5 @@ graphify-out/
 !/favicon-32.png
 !/icon-192.png
 !/data/lectionary.json
+!/data/zone-map.json
 !/ocr/korean_dict.txt
