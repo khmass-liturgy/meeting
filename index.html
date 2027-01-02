@@ -450,7 +450,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 /* 작게 보일 때: 성당 이름이 아래 구역 번호를 가리지 않게 아이콘 옆에 짧게 */
 .zm-far .zm-ch em{display:none}
 .zm-far .zm-ch span{position:absolute;left:51px;top:9px;font-size:10px}
-#zm-map .leaflet-popup-content{margin:12px 16px;font-size:14px;line-height:1.6;font-family:'Noto Sans KR',sans-serif}
+#zm-map .leaflet-popup-content{margin:12px 16px;font-size:14px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere;font-family:'Noto Sans KR',sans-serif}
 #zm-map .leaflet-popup-content h3{font-size:16px;color:var(--wine);margin-bottom:2px}
 #zm-map .leaflet-popup-content div+h3{margin-top:10px}
 #zm-map .leaflet-popup-content a{color:var(--blue);font-weight:600}
@@ -912,7 +912,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
       <div>
         <div id="zm-map"></div>
         <p class="hint"><b class="zm-vac">빨간 번호</b>와 점선 테두리는 구역장이 <b class="zm-vac">공석</b>인 구역입니다. 넓은 구역에는 안에 있는 동(갈색 글자)과 아파트·주택(흰 이름표)을 함께 적었습니다.<span class="no-print"> 지도를 확대할수록 더 많이 나옵니다.</span></p>
-        <p class="hint">받은 지도 사진에 없던 곳은 이렇게 그렸습니다. 30·31·32구역과 29구역의 초롱꽃마을 10·12단지는 아파트 단지 모양대로, 1구역의 송촌동은 행정 경계를 따라, 8구역의 오도동은 강과 개천·교하로·장명산을 따라 어림으로, 16구역의 왼쪽 아래 귀퉁이는 자유로와 제2자유로를 따라 그렸습니다.</p>
+        <p class="hint">받은 지도 사진에 없던 곳은 이렇게 그렸습니다. 30·31·32구역과 29구역의 초롱꽃마을 10·12단지는 아파트 단지 모양대로, 1구역의 송촌동은 행정 경계를 따라, 8구역의 오도동은 강과 개천·교하로·장명산을 따라 어림으로, 16구역의 왼쪽 아래 귀퉁이는 자유로와 제2자유로를 따라 그렸습니다. 사진에서 1구역에 들어 있던 문발공단은 구역장 명부대로 7구역에 넣었습니다.</p>
         <p class="hint no-print">지도나 목록에서 구역을 누르면 구역장과 관할구역이 나옵니다. 구역장 이름은 [구역장 관리] 명부에서 바로 가져오므로 명부를 고치면 지도도 함께 바뀝니다.</p>
       </div>
       <div class="zm-side"><h3 class="zm-ph">구역별 구역장</h3><ul class="zm-list" id="zm-list"></ul></div>
@@ -1244,7 +1244,7 @@ function showTab(id){
    구역 경계: data/zone-map.json 의 zones['12'] = { c 색 번호, at 이름 놓을 자리, line 경계, more 떨어져 있는 곳들 [{ at, line }] }. 공개 저장소이므로 경계만 두고,
    구역장 이름·연락처는 로그인한 뒤의 명부(U().zones, members)에서 가져온다. 9-1구역·9-2구역은 지도의 9구역에 함께 나온다.
    places: 넓은 구역 안에 적는 이름 [{ k 갈래(ZM_KIND), n 이름, s 지도에 짧게 적는 이름, at 자리 }], big: [작은 구역 크게]에서 빼는 넓은 곳. */
-const ZM_VER = '3';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
+const ZM_VER = '4';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
 const ZM_COLOR = ['#2767B0', '#D9771A', '#3F8F35', '#8A4FB8'];   // 이웃한 구역끼리 다른 색 (번호는 zone-map.json)
 const ZM_KIND = { d:'동', a:'아파트·주택', e:'그 밖' };
 let ZM = null, zmBusy = false, zmSel = '';
@@ -1354,13 +1354,14 @@ function zmapLabels(){
   const ch = at(ZM.d.church), used = [far ? [ch.x-14, ch.y-15, ch.x+42, ch.y+13] : [ch.x-34, ch.y-15, ch.x+34, ch.y+28]];
   const size = m => { const t = (m.getElement()||{}).firstChild; return t ? { t, w:t.offsetWidth/2 + 2, h:t.offsetHeight/2 + 1 } : null; };
   Object.entries(ZM.labels).forEach(([k, L0])=>L0.forEach((m, i)=>{ const s = size(m), c = at(zmParts(ZM.d.zones[k])[i].at); if(s) used.push([c.x-s.w, c.y-s.h, c.x+s.w, c.y+s.h]); }));
+  const ov = 5;
   ZM.places.map(p=>({ p, s:size(p.m) })).forEach(({ p, s })=>{
     if(!s) return;
-    // 제자리에 못 적으면 위아래로, 아파트는 옆으로도 조금 옮겨 본다
+    // 제자리에 못 적으면 위아래로, 아파트는 옆으로도 조금 옮겨 본다. 글자 끝이 경계선에 살짝(ov) 걸치는 것은 둔다
     const c = at(p.at), polys = zmParts(ZM.d.zones[p.zone]).map(z=>z.line.map(at));
     const to = (p.k==='a' ? [0, -.7, .7] : [0]).flatMap(x=>(p.k==='a' ? [0,12,-12,24,-24] : [0,14,-14,28,-28]).map(y=>[x*s.w, y])).find(([x, y])=>{
       const b = [c.x+x-s.w, c.y+y-s.h, c.x+x+s.w, c.y+y+s.h];
-      return !used.some(u=>b[0] < u[2] && u[0] < b[2] && b[1] < u[3] && u[1] < b[3]) && polys.some(P=>[b[0], c.x+x, b[2]].every(q=>zmIn(q, b[1], P) && zmIn(q, b[3], P)));
+      return !used.some(u=>b[0] < u[2] && u[0] < b[2] && b[1] < u[3] && u[1] < b[3]) && polys.some(P=>[b[0]+ov, c.x+x, b[2]-ov].every(q=>zmIn(q, b[1]+2, P) && zmIn(q, b[3]-2, P)));
     });
     s.t.classList.toggle('off', !to);
     if(to){ s.t.style.left = to[0]+'px'; s.t.style.top = to[1]+'px'; used.push([c.x+to[0]-s.w, c.y+to[1]-s.h, c.x+to[0]+s.w, c.y+to[1]+s.h]); }
