@@ -23,4 +23,8 @@
 `data/lectionary.json`은 [매일미사](https://missa.cbck.or.kr/DailyMissa)에서 날짜별 전례일과 장절만 옮긴 표(2026-12-01 ~ 2027-12-31)이며, 해가 바뀌면 다음 해 날짜를 더한다.
 
 ## 구역지도
-남성총구역 메뉴. `data/zone-map.json`은 구역 경계(위도·경도)이고, 지도는 [OpenStreetMap](https://www.openstreetmap.org/copyright), 지도 도구는 [Leaflet](https://leafletjs.com) 1.9.4(`vendor/leaflet`, BSD-2)를 쓴다. 공개 저장소이므로 경계만 두고 구역장 이름·연락처는 넣지 않는다(로그인한 뒤 명부에서 읽는다). 받은 사진에 없던 30·31·32구역은 아파트 단지 모양으로, 1구역의 송촌동은 행정 경계를 따라 그렸다. 31구역처럼 떨어져 있는 곳은 `more`에 넣는다. 파일을 고치면 `index.html`의 `ZM_VER`를 올린다.
+남성총구역 메뉴. `data/zone-map.json`은 구역 경계(위도·경도)이고, 지도는 [OpenStreetMap](https://www.openstreetmap.org/copyright), 지도 도구는 [Leaflet](https://leafletjs.com) 1.9.4(`vendor/leaflet`, BSD-2)를 쓴다. 공개 저장소이므로 경계만 두고 구역장 이름·연락처는 넣지 않는다(로그인한 뒤 명부에서 읽는다). 받은 사진에 없던 곳은 이렇게 그렸다: 30·31·32구역과 29구역의 초롱꽃마을 10·12단지는 아파트 단지 모양, 1구역의 송촌동은 행정 경계, 8구역의 오도동은 청룡두천·교하동 행정 경계·장명산·교하로(공개된 경계가 없어 어림), 16구역의 왼쪽 아래 귀퉁이는 자유로와 제2자유로.
+
+- `more`: 31구역처럼 떨어져 있는 곳. `big`: [작은 구역 크게]에서 빼는 넓은 곳.
+- `places`: 넓은 구역 안의 동·아파트 이름(`k` d 동, a 아파트·주택, e 그 밖 / `n` 이름 / `s` 지도에 짧게 적는 이름 / `at` 자리). 지도에는 그 구역 안에 들어가고 겹치지 않는 것만 나오고, 안내창과 목록에는 모두 나온다.
+- 파일을 고치면 `index.html`의 `ZM_VER`를 올린다.
