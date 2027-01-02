@@ -439,6 +439,10 @@ td input{width:100%;border:none;padding:2px;background:transparent}
 .zm-ch i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--wine);color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);
   display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
 .zm-ch span{font-size:11.5px;font-weight:700;color:var(--wine);white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
+.zm-ch em{font-style:normal}
+/* 작게 보일 때: 성당 이름이 아래 구역 번호를 가리지 않게 아이콘 옆에 짧게 */
+.zm-far .zm-ch em{display:none}
+.zm-far .zm-ch span{position:absolute;left:51px;top:9px;font-size:10px}
 #zm-map .leaflet-popup-content{margin:12px 16px;font-size:14px;line-height:1.6;font-family:'Noto Sans KR',sans-serif}
 #zm-map .leaflet-popup-content h3{font-size:16px;color:var(--wine);margin-bottom:2px}
 #zm-map .leaflet-popup-content div+h3{margin-top:10px}
@@ -895,7 +899,7 @@ td input{width:100%;border:none;padding:2px;background:transparent}
     <div class="zm-grid">
       <div>
         <div id="zm-map"></div>
-        <p class="hint"><b class="zm-vac">빨간 번호</b>와 점선 테두리는 구역장이 <b class="zm-vac">공석</b>인 구역입니다. 1구역 위쪽 경계는 받은 지도 사진이 그곳에서 끝나 아직 그리지 못했습니다.</p>
+        <p class="hint"><b class="zm-vac">빨간 번호</b>와 점선 테두리는 구역장이 <b class="zm-vac">공석</b>인 구역입니다. 받은 지도 사진에 없던 30·31·32구역은 아파트 단지 모양대로, 1구역의 송촌동은 행정 경계를 따라 그렸습니다.</p>
         <p class="hint no-print">지도나 목록에서 구역을 누르면 구역장과 관할구역이 나옵니다. 구역장 이름은 [구역장 관리] 명부에서 바로 가져오므로 명부를 고치면 지도도 함께 바뀝니다.</p>
       </div>
       <div class="zm-side"><h3 class="zm-ph">구역별 구역장</h3><ul class="zm-list" id="zm-list"></ul></div>
@@ -1224,11 +1228,12 @@ function showTab(id){
 }
 /* ── 구역지도 (UNITS 의 tabs 에 'zmap' 이 있는 단체: 남성총구역) ──
    지도: OpenStreetMap, 지도 도구: Leaflet 1.9.4 (vendor/leaflet, BSD-2). 탭을 처음 열 때만 불러온다.
-   구역 경계: data/zone-map.json 의 zones['12'] = { c 색 번호, at 이름 놓을 자리, line 경계 }. 공개 저장소이므로 경계만 두고,
+   구역 경계: data/zone-map.json 의 zones['12'] = { c 색 번호, at 이름 놓을 자리, line 경계, more 떨어져 있는 곳들 [{ at, line }] }. 공개 저장소이므로 경계만 두고,
    구역장 이름·연락처는 로그인한 뒤의 명부(U().zones, members)에서 가져온다. 9-1구역·9-2구역은 지도의 9구역에 함께 나온다. */
-const ZM_VER = '1';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
+const ZM_VER = '2';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
 const ZM_COLOR = ['#2767B0', '#D9771A', '#3F8F35', '#8A4FB8'];   // 이웃한 구역끼리 다른 색 (번호는 zone-map.json)
 let ZM = null, zmBusy = false, zmSel = '';
+const zmParts = z => [z].concat(z.more||[]), zmPts = z => zmParts(z).flatMap(p=>p.line);   // 31구역처럼 두 곳으로 나뉜 구역
 const zmNo = name => (String(name||'').match(/^(\d+)(?:-\d+)?\s*구역/)||[])[1] || '';
 // 명부에서 번호가 있는 구역을 번호순으로: { no 지도 번호, name, area, note, mems }
 function zmZones(){
@@ -1263,20 +1268,19 @@ function zmapBuild(box, d){
   L.control.attribution({ prefix:'<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>' }).addTo(map);
   const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, className:'zm-tile',
     attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자' }).addTo(map);
-  // 성당 관할 밖은 어둡게. 사진이 끝나는 곳(top)보다 위는 알 수 없으므로 그대로 둔다
-  const t = d.top, far = [[t,125.9],[t,127.6],[37.2,127.6],[37.2,125.9]];
-  L.polygon([far, d.parish], { stroke:false, fillColor:'#4b4f55', fillOpacity:.34, interactive:false }).addTo(map);
-  L.polyline(d.parish, { color:'#C62828', weight:3.5, opacity:.9, interactive:false }).addTo(map);
+  // 성당 관할 밖은 어둡게
+  L.polygon([[[38.2,125.9],[38.2,127.6],[37.2,127.6],[37.2,125.9]], d.parish], { stroke:false, fillColor:'#4b4f55', fillOpacity:.34, interactive:false }).addTo(map);
+  L.polygon(d.parish, { fill:false, color:'#C62828', weight:3.5, opacity:.9, interactive:false }).addTo(map);
   ZM = { map, d, tiles, shapes:{}, labels:{}, all:L.latLngBounds(d.parish),
-    apt:L.latLngBounds(Object.entries(d.zones).filter(([k])=>!['1','3','16'].includes(k)).flatMap(([,z])=>z.line)) };
+    apt:L.latLngBounds(Object.entries(d.zones).filter(([k])=>!['1','3','16'].includes(k)).flatMap(([,z])=>zmPts(z))) };
   Object.entries(d.zones).forEach(([k, z])=>{
-    const c = ZM_COLOR[z.c], p = L.polygon(z.line, { stroke:false, fillColor:c, fillOpacity:.26 }).addTo(map);
-    const edge = L.polyline(k==='1' ? d.line1 : z.line.concat([z.line[0]]), { color:c, weight:2.5, interactive:false }).addTo(map);
-    p.on('click', e=>{ L.DomEvent.stopPropagation(e); zmapPick(k, false); });
+    const c = ZM_COLOR[z.c], parts = zmParts(z), p = L.polygon(parts.map(a=>[a.line]), { stroke:false, fillColor:c, fillOpacity:.26 }).addTo(map);
+    const edge = L.polyline(parts.map(a=>a.line.concat([a.line[0]])), { color:c, weight:2.5, interactive:false }).addTo(map);
+    p.on('click', e=>{ L.DomEvent.stopPropagation(e); zmapPick(k, false, e.latlng); });
     ZM.shapes[k] = { p, edge, c };
-    ZM.labels[k] = L.marker(z.at, { interactive:false, keyboard:false, icon:L.divIcon({ className:'zm-lb', iconSize:[0,0] }) }).addTo(map);
+    ZM.labels[k] = parts.map(a=>L.marker(a.at, { interactive:false, keyboard:false, icon:L.divIcon({ className:'zm-lb', iconSize:[0,0] }) }).addTo(map));
   });
-  L.marker(d.church, { interactive:false, keyboard:false, zIndexOffset:500, icon:L.divIcon({ className:'zm-ch', iconSize:[70,40], iconAnchor:[35,14], html:'<i><svg width="12" height="15" viewBox="0 0 12 15" aria-hidden="true"><path d="M4.6 0h2.8v4H12v2.8H7.4V15H4.6V6.8H0V4h4.6z" fill="#fff"/></svg></i><span>교하성당</span>' }) }).addTo(map);
+  L.marker(d.church, { interactive:false, keyboard:false, zIndexOffset:500, icon:L.divIcon({ className:'zm-ch', iconSize:[70,40], iconAnchor:[35,14], html:'<i><svg width="12" height="15" viewBox="0 0 12 15" aria-hidden="true"><path d="M4.6 0h2.8v4H12v2.8H7.4V15H4.6V6.8H0V4h4.6z" fill="#fff"/></svg></i><span><em>교하</em>성당</span>' }) }).addTo(map);
   // 휴대폰: 전체가 보일 때는 한 손가락으로 화면이 넘어가고, 확대했을 때만 지도가 움직인다. 컴퓨터: 지도를 한 번 누른 뒤에만 휠로 확대된다
   const drag = ()=>{ if(L.Browser.mobile) map.dragging[map.getZoom() > ZM.fit + .1 ? 'enable' : 'disable'](); };
   map.on('click', ()=>zmapPick('', false));
@@ -1313,7 +1317,8 @@ function zmapFill(){
 function zmapLabels(){
   if(!ZM || !ZM.by) return;
   const at = ll => ZM.map.latLngToLayerPoint(ll);
-  Object.entries(ZM.d.zones).forEach(([k, z])=>{
+  ZM.map.getContainer().classList.toggle('zm-far', ZM.map.getZoom() < 13.75);
+  Object.entries(ZM.d.zones).forEach(([k, zone])=>zmParts(zone).forEach((z, i)=>{
     const L0 = ZM.by[k]||[], names = L0.flatMap(x=>x.mems.map(m=>m.name)), vac = !!L0.length && !names.length;
     const c = at(z.at), P = z.line.map(at), gap = (a, b)=>{   // 이름 놓을 자리에서 가로(세로)로 비어 있는 반폭
       let g = 1e9; P.forEach((p, i)=>{ const q = P[(i+1)%P.length]; if((p[b]-c[b])*(q[b]-c[b]) <= 0 && p[b] !== q[b]) g = Math.min(g, Math.abs(p[a] + (q[a]-p[a])*(c[b]-p[b])/(q[b]-p[b]) - c[a])); });
@@ -1321,18 +1326,18 @@ function zmapLabels(){
     const w = gap('x','y')*2, h = gap('y','x')*2, sub = vac ? '공석' : names.join('·');
     const nf = Math.max(9, Math.min(22, Math.min(h*.5, w*.55))), sf = Math.max(10.5, Math.min(14, nf*.72));
     const two = sub && h > nf*1.15 + sf*1.2 + 4 && w > sub.length*sf + 4;
-    const el = ZM.labels[k].getElement(); if(!el) return;
+    const el = ZM.labels[k][i].getElement(); if(!el) return;
     el.classList.toggle('vac', vac);
     el.innerHTML = `<div><b style="font-size:${nf.toFixed(1)}px">${k}${two && w > 60 ? '구역' : ''}</b>${two ? `<span class="${vac ? 'vac' : ''}" style="font-size:${sf.toFixed(1)}px">${esc(sub)}</span>` : ''}</div>`;
-  });
+  }));
 }
 function zmapCard(k){
   const L0 = (ZM.by||{})[k]||[];
   if(!L0.length) return `<h3>${k}구역</h3><div>구역장 명부에 없는 구역입니다.</div>`;
   return L0.map(z=>`<h3>${esc(z.name)}</h3><div>${z.mems.length ? z.mems.map(m=>`<b>${esc(m.name)}</b> ${esc(m.bapt||'')}${m.phone ? `<br>📞 <a href="tel:${esc(String(m.phone).replace(/[^\d+]/g,''))}">${esc(m.phone)}</a>` : ''}`).join('<br>') : '<span class="zm-vac">공석</span>'}${z.area ? '<br>관할: '+esc(z.area) : ''}${z.note ? '<br>'+esc(z.note) : ''}</div>`).join('');
 }
-// 구역 고르기. go: 목록에서 누른 것이라 그 구역으로 지도를 옮긴다
-function zmapPick(k, go){
+// 구역 고르기. go: 목록에서 누른 것이라 그 구역으로 지도를 옮긴다. ll: 지도에서 누른 자리 (두 곳으로 나뉜 구역은 누른 쪽에 안내를 띄운다)
+function zmapPick(k, go, ll){
   if(!ZM) return;
   zmSel = k && ZM.d.zones[k] ? k : '';
   zmapFill();
@@ -1340,9 +1345,10 @@ function zmapPick(k, go){
   const z = ZM.d.zones[k];
   if(go){
     document.getElementById('zm-map').scrollIntoView({ block:'nearest' });
-    ZM.map.fitBounds(L.latLngBounds(z.line), { maxZoom:16, padding:[50,70], animate:false });
+    ZM.map.fitBounds(L.latLngBounds(zmPts(z)), { maxZoom:16, padding:[50,70], animate:false });
   }
-  ZM.pop = L.popup({ maxWidth:250, autoPanPadding:[10,10], offset:[0,-16] }).setLatLng(z.at).setContent(zmapCard(k)).openOn(ZM.map);
+  const at = ll ? zmParts(z).map(p=>p.at).sort((a, b)=>ll.distanceTo(a) - ll.distanceTo(b))[0] : z.at;
+  ZM.pop = L.popup({ maxWidth:250, autoPanPadding:[10,10], offset:[0,-16] }).setLatLng(at).setContent(zmapCard(k)).openOn(ZM.map);
 }
 function zmapList(){
   const Z = zmZones(), on = ZM ? ZM.d.zones : null;
