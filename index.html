@@ -1244,7 +1244,7 @@ function showTab(id){
    구역 경계: data/zone-map.json 의 zones['12'] = { c 색 번호, at 이름 놓을 자리, line 경계, more 떨어져 있는 곳들 [{ at, line }] }. 공개 저장소이므로 경계만 두고,
    구역장 이름·연락처는 로그인한 뒤의 명부(U().zones, members)에서 가져온다. 9-1구역·9-2구역은 지도의 9구역에 함께 나온다.
    places: 넓은 구역 안에 적는 이름 [{ k 갈래(ZM_KIND), n 이름, s 지도에 짧게 적는 이름(\n 은 두 줄), at 자리 }], big: [작은 구역 크게]에서 빼는 넓은 곳. */
-const ZM_VER = '6';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
+const ZM_VER = '7';   // data/zone-map.json 이나 vendor/leaflet 을 바꾸면 올린다
 const ZM_COLOR = ['#2767B0', '#D9771A', '#3F8F35', '#8A4FB8'];   // 이웃한 구역끼리 다른 색 (번호는 zone-map.json)
 const ZM_KIND = { d:'동', a:'아파트·주택', e:'그 밖' };
 let ZM = null, zmBusy = false, zmSel = '';
