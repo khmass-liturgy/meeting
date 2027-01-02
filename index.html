@@ -4021,9 +4021,10 @@ function zoneRank(name){   // 직책은 적힌 순서대로 위에, 구역은 �
   return name ? (i<0 ? 900 : i) : 1e9;
 }
 function zoneVacant(){ const on = new Set(U().members.flatMap(zonesOfMem)); return U().zones.map((z,j)=>j).filter(j=>!on.has(U().zones[j].name)); }
+// 명부 위의 숫자. 번호가 있는 구역만 센다 (주임신부·협력신부·총구역장·총무는 구역장 수에도 구역 수에도 넣지 않는다)
 function zoneCount(){
   const isZ = n => /^\d/.test(n), all = U().zones.filter(z=>isZ(z.name)).length, vac = zoneVacant().filter(j=>isZ(U().zones[j].name)).length;
-  return U().members.length+'명'+(all ? ' · '+all+'개 구역 중 공석 '+vac : '');
+  return '구역장 '+U().members.filter(m=>zonesOfMem(m).some(isZ)).length+'명'+(all ? ' · '+all+'개 구역 중 공석 '+vac : '');
 }
 function zoneEnsure(duty, area){
   zonesOfMem({ duty }).forEach((n,i)=>{ const z = zoneOf(n); if(!z) U().zones.push({ name:n, area:i ? '' : area||'', note:'' }); else if(area && !i) z.area = area; });
